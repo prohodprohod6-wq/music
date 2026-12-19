@@ -159,17 +159,21 @@
         <label>Исполнитель</label>
         <input type="text" id="artistNameInput" placeholder="Например: Travis Scott" />
       </div>
-      <div class="field">
+            <div class="field">
         <label>Обложка альбома</label>
-        <label class="file-btn" for="coverInput" id="coverLabel">Выбрать картинку</label>
-        <input type="file" id="coverInput" accept="image/*" hidden />
+        <div class="file-btn" style="position:relative;overflow:hidden">
+          <span id="coverLabel">Выбрать картинку</span>
+          <input type="file" id="coverInput" style="position:absolute;inset:0;opacity:0;width:100%;height:100%" />
+        </div>
       </div>
       <div class="field">
         <label>Аудиофайлы (выбери сразу весь альбом)</label>
-        <label class="file-btn" for="tracksInput" id="tracksLabel">Выбрать треки (MP3, M4A, WAV, FLAC)</label>
-        <input type="file" id="tracksInput" accept="audio/*" multiple hidden />
+        <div class="file-btn" style="position:relative;overflow:hidden">
+          <span id="tracksLabel">Выбрать треки (MP3, M4A, WAV, FLAC)</span>
+          <input type="file" id="tracksInput" multiple style="position:absolute;inset:0;opacity:0;width:100%;height:100%" />
+        </div>
       </div>
-      <button class="save-btn" id="saveAlbumBtn">Сохранить в медиатеку</button>
+ id="saveAlbumBtn">Сохранить в медиатеку</button>
     </div>
   </div>
   <audio id="audio"></audio>
