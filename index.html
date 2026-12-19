@@ -1,0 +1,20 @@
+<input type="text" id="artistNameInput" placeholder="Например: Travis Scott" />
+      </div>
+      <div class="field">
+        <label>Обложка альбома</label>
+        <label class="file-btn" for="coverInput" id="coverLabel">Выбрать картинку</label>
+        <input type="file" id="coverInput" accept="image/*" hidden />
+      </div>
+      <div class="field">
+        <label>Аудиофайлы (выбери сразу весь альбом)</label>
+        <label class="file-btn" for="tracksInput" id="tracksLabel">Выбрать треки (MP3, M4A, WAV, FLAC)</label>
+        <input type="file" id="tracksInput" accept="audio/*" multiple hidden />
+      </div>
+      <button class="save-btn" id="saveAlbumBtn">Сохранить в медиатеку</button>
+    </div>
+  </div>
+
+  <audio id="audio"></audio>
+  <script src="./app.js"></script>
+</body>
+</html>
