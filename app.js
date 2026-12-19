@@ -1,5 +1,5 @@
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=18').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=19').catch(() => {});
 }
 
 const DEF_COV =
@@ -72,16 +72,14 @@ async function normalizeAudioFile(file) {
 }
 
 async function applyAlbumBackdropTint(blob) {
-  const backdrop = el('albumBackdrop');
+  const view = el('albumView');
   if (!blob) {
-    backdrop.style.backgroundImage = 'none';
-    document.documentElement.style.setProperty('--album-tint', '#3d1822');
+    view.style.setProperty('--album-bg', '#28181d');
+    view.style.setProperty('--album-bg-top', '#46262f');
     return;
   }
 
   const url = URL.createObjectURL(blob);
-  backdrop.style.backgroundImage = `url("${url}")`;
-
   try {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -106,13 +104,25 @@ async function applyAlbumBackdropTint(blob) {
       count++;
     }
     if (count) {
-      const dr = Math.max(36, Math.round(r / count * 0.44));
-      const dg = Math.max(18, Math.round(g / count * 0.34));
-      const dbv = Math.max(24, Math.round(b / count * 0.38));
-      document.documentElement.style.setProperty('--album-tint', `rgb(${dr}, ${dg}, ${dbv})`);
+      const avgR = r / count;
+      const avgG = g / count;
+      const avgB = b / count;
+      const topR = Math.max(46, Math.round(avgR * 0.62));
+      const topG = Math.max(32, Math.round(avgG * 0.56));
+      const topB = Math.max(36, Math.round(avgB * 0.58));
+
+      const baseR = Math.max(28, Math.round(avgR * 0.34));
+      const baseG = Math.max(20, Math.round(avgG * 0.30));
+      const baseB = Math.max(23, Math.round(avgB * 0.32));
+
+      view.style.setProperty('--album-bg-top', `rgb(${topR}, ${topG}, ${topB})`);
+      view.style.setProperty('--album-bg', `rgb(${baseR}, ${baseG}, ${baseB})`);
     }
   } catch {
-    document.documentElement.style.setProperty('--album-tint', '#451824');
+    view.style.setProperty('--album-bg-top', '#46262f');
+    view.style.setProperty('--album-bg', '#28181d');
+  } finally {
+    URL.revokeObjectURL(url);
   }
 }
 
@@ -176,19 +186,6 @@ async function renderLib() {
   });
 }
 
-function formatAlbumDate(ts) {
-  if (!ts) return '';
-  try {
-    return new Date(ts).toLocaleDateString('ru-RU', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-  } catch {
-    return '';
-  }
-}
-
 async function openAlbum(id) {
   curAlb = albums.find((a) => a.id === id);
   if (!curAlb) return;
@@ -209,17 +206,19 @@ async function openAlbum(id) {
     topDesc.style.display = 'none';
   }
 
-  const dateText = formatAlbumDate(curAlb.createdAt);
+  const releaseDate = (curAlb.releaseDate || '').trim();
   el('albumFooterMeta').innerHTML = `
     <div class="album-footer-badge">Lossless · Локальная медиатека</div>
-    ${dateText ? `<div>${esc(dateText)}</div>` : ''}
+    ${releaseDate ? `<div>${esc(releaseDate)}</div>` : ''}
     <div>${curAlb.tracks.length} треков</div>
     <div>℗ ${esc(curAlb.artist)}</div>
   `;
 
   await applyAlbumBackdropTint(curAlb.coverBlob || null);
   renderTracks();
-  el('albumView').classList.add('open');
+  const view = el('albumView');
+  view.scrollTop = 0;
+  view.classList.add('open');
 }
 
 function renderTracks() {
@@ -551,6 +550,7 @@ function openAddModal(mode) {
   el('topDropdown').classList.remove('open');
   el('modalTitle').textContent = mode === 'song' ? 'Добавить песню' : 'Новый альбом';
   el('albumNameField').style.display = mode === 'song' ? 'none' : 'block';
+  el('albumDateField').style.display = mode === 'song' ? 'none' : 'block';
   el('albumDescField').style.display = mode === 'song' ? 'none' : 'block';
   el('tracksFieldLabel').textContent = mode === 'song' ? 'Аудиофайл' : 'Аудиофайлы (весь альбом)';
   el('addModal').classList.add('open');
@@ -589,6 +589,7 @@ el('saveAlbumBtn').onclick = async () => {
     id: String(Date.now()),
     title: isSingle ? 'Синглы' : el('albumNameInput').value.trim() || 'Без названия',
     artist: el('artistNameInput').value.trim() || 'Неизвестный исполнитель',
+    releaseDate: isSingle ? '' : el('albumDateInput').value.trim(),
     description: isSingle ? '' : el('albumDescInput').value.trim(),
     coverBlob: el('coverInput').files[0] || null,
     tracks,
@@ -600,6 +601,7 @@ el('saveAlbumBtn').onclick = async () => {
   renderDraftTracks();
   el('albumNameInput').value = '';
   el('artistNameInput').value = '';
+  el('albumDateInput').value = '';
   el('albumDescInput').value = '';
   el('coverInput').value = '';
   el('tracksInput').value = '';
