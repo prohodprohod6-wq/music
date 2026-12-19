@@ -433,11 +433,13 @@ el('saveAlbumBtn').onclick = async () => {
   btn.textContent = 'Сохранение...';
 
   files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-  const tracks = files.map((f, i) => ({
+  const tracks = await Promise.all(
+  files.map(async (f, i) => ({
     id: `${Date.now()}_${i}`,
     name: f.name.replace(/\.[^/.]+$/, '').replace(/^\d+[\s._-]+/, ''),
-    audioBlob: f,
-  }));
+    audioBlob: await normalizeAudioFile(f),
+  }))
+);
 
   const isSingle = addMode === 'song';
   await saveAlbum({
