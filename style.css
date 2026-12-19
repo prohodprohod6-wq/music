@@ -33,6 +33,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+body.album-open {
+  background: var(--album-bg);
+}
+
 body {
   padding: calc(var(--st) + 8px) 0 calc(var(--sb) + 104px);
 }
@@ -191,7 +195,7 @@ body {
   background: var(--bg);
   z-index: 20;
   overflow-y: auto;
-  overscroll-behavior: none;
+  overscroll-behavior-y: none;
   -webkit-overflow-scrolling: touch;
   padding: calc(var(--st) + 6px) 0 calc(var(--sb) + 128px);
   transform: translateX(100%);
@@ -203,27 +207,24 @@ body {
   transform: translateX(0);
 }
 
-/* Apple Music Album Detail Layout */
+/* Apple Music Album Detail Layout — zero black overscroll strip */
 .album-detail-view {
   padding: 0;
-  background-color: var(--album-bg);
-  background-image: linear-gradient(
-    180deg,
-    var(--album-bg-top) 0%,
-    var(--album-bg) 38%,
-    var(--album-bg) 100%
-  );
+  background: var(--album-bg);
   isolation: isolate;
 }
 
 .album-detail-view::before {
   content: "";
   position: fixed;
-  inset: -140px -20px;
+  top: -220px;
+  left: -20px;
+  right: -20px;
+  bottom: -220px;
   background: linear-gradient(
     180deg,
     var(--album-bg-top) 0%,
-    var(--album-bg) 42%,
+    var(--album-bg) 34%,
     var(--album-bg) 100%
   );
   z-index: -1;
@@ -241,7 +242,7 @@ body {
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--album-bg-top) 92%, transparent) 0%,
-    color-mix(in srgb, var(--album-bg) 72%, transparent) 72%,
+    color-mix(in srgb, var(--album-bg) 70%, transparent) 72%,
     transparent 100%
   );
 }
@@ -269,8 +270,8 @@ body {
 .album-content {
   position: relative;
   z-index: 1;
-  min-height: calc(100dvh + 160px);
-  padding-bottom: calc(var(--sb) + 168px);
+  min-height: calc(100dvh + 120px);
+  padding-bottom: calc(var(--sb) + 180px);
 }
 
 .nav-bar {
@@ -336,7 +337,7 @@ body {
 .hero-meta-line {
   font-size: 13px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.56);
+  color: rgba(255, 255, 255, 0.58);
   letter-spacing: 0.01em;
   margin-bottom: 20px;
 }
@@ -523,11 +524,38 @@ body {
 }
 
 .artist-ava {
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   object-fit: cover;
   background: #1c1c1e;
+  flex-shrink: 0;
+}
+
+.artist-name-wrap {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.artist-photo-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.artist-photo-btn:active {
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .mini-player {
@@ -845,7 +873,6 @@ input[type="range"]::-webkit-slider-thumb {
   height: 100%;
 }
 
-/* Manual Track Ordering in Add Modal */
 .draft-tracks-wrap {
   margin: 12px 0 14px;
   background: rgba(255, 255, 255, 0.05);
