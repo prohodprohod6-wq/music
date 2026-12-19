@@ -177,7 +177,7 @@
     if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
     const DEF_COV="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' fill='%232c2c2e'/%3E%3Cpath fill='%238e8e93' d='M195 75l-82 18c-5 1-8 5-8 10v81c-5-3-12-4-20-3-14 2-24 14-22 26 2 11 15 18 29 16 12-2 22-11 22-22v-78l72-15v58c-5-3-12-4-20-3-14 2-24 14-22 26 2 11 15 18 29 16 12-2 22-11 22-22V84c0-6-5-10-10-9z'/%3E%3C/svg%3E";
     let db,albums=[],curAlb=null,queue=[],qIdx=-1,covUrl=null,audUrl=null;
-    const $=id=>document.getElementById(id),audio=$('audio');
+    const $=id=>document.getElementById(id) const el=$;,audio=$('audio');
 
     function initDB(){
       return new Promise((res,rej)=>{
@@ -248,76 +248,79 @@
   queue=c;playAt(idx);
 }
 
-function playAt(idx){
-  if(idx<0||idx>=queue.length)return;
-  qIdx=idx;const t=queue[qIdx];
-  if(audUrl)URL.revokeObjectURL(audUrl);
-  if(covUrl)URL.revokeObjectURL(covUrl);
-  audUrl=URL.createObjectURL(t.audioBlob);
-  covUrl=t.coverBlob?URL.createObjectURL(t.coverBlob):DEF_COV;
-  audio.src=audUrl;audio.play();
-  $('miniPlayer').classList.add('visible');
-  ￼('miniTitle').textContent=t.name;
-  ￼('playerBg').style.backgroundImage=`url('${covUrl}')`;
-  ￼('fullArtistName').textContent=`${t.artist} — ${t.albumTitle}`;
-  updUI(true);if(curAlb)renderTracks();
-  if('mediaSession' in navigator){
-    navigator.mediaSession.metadata=new MediaMetadata({title:t.name,artist:t.artist,album:t.albumTitle,artwork:[{src:covUrl,sizes:'512x512',type:'image/png'}]});
-    navigator.mediaSession.setActionHandler('play',()=>audio.play());
-    navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
-    navigator.mediaSession.setActionHandler('previoustrack',prevT);
-    navigator.mediaSession.setActionHandler('nexttrack',nextT);
-  }
-}
+    function playAt(idx){
+      if(idx<0||idx>=queue.length)return;
+      qIdx=idx;const t=queue[qIdx];
+      if(audUrl)URL.revokeObjectURL(audUrl);
+      if(covUrl)URL.revokeObjectURL(covUrl);
+      audUrl=URL.createObjectURL(t.audioBlob);
+      covUrl=t.coverBlob?URL.createObjectURL(t.coverBlob):DEF_COV;
+      audio.src=audUrl;audio.play();
+      el('miniPlayer').classList.add('visible');
+      el('miniCover').src=covUrl;el('miniTitle').textContent=t.name;
+      el('fullCover').src=covUrl;el('playerBg').style.backgroundImage='url("'+covUrl+'")';
+      el('fullTrackTitle').textContent=t.name;el('fullArtistName').textContent=t.artist+' — '+t.albumTitle;
+      updUI(true);if(curAlb)renderTracks();
+      if('mediaSession' in navigator){
+        navigator.mediaSession.metadata=new MediaMetadata({title:t.name,artist:t.artist,album:t.albumTitle,artwork:[{src:covUrl,sizes:'512x512',type:'image/png'}]});
+        navigator.mediaSession.setActionHandler('play',()=>audio.play());
+        navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
+        navigator.mediaSession.setActionHandler('previoustrack',prevT);
+        navigator.mediaSession.setActionHandler('nexttrack',nextT);
+      }
+    }
 
-function updUI(p){
-  const ic=p?'❚❚':'▶';
-  ￼('playPauseBtn').textContent=ic;
-  $('fullCoverWrap').classList.toggle('paused',!p);
-}
-const toggle=()=>audio.src&&(audio.paused?audio.play():audio.pause());
-const nextT=()=>qIdx+1<queue.length&&playAt(qIdx+1);
-const prevT=()=>audio.currentTime>3?(audio.currentTime=0):(qIdx>0&&playAt(qIdx-1));
+    function updUI(p){
+      const ic=p?'❚❚':'▶';
+      el('miniPlayBtn').textContent=ic;el('playPauseBtn').textContent=ic;
+      el('fullCoverWrap').classList.toggle('paused',!p);
+    }
+    const toggle=()=>audio.src&&(audio.paused?audio.play():audio.pause());
+    const nextT=()=>qIdx+1<queue.length&&playAt(qIdx+1);
+    const prevT=()=>audio.currentTime>3?(audio.currentTime=0):(qIdx>0&&playAt(qIdx-1));
 
-audio.onplay=()=>updUI(true);audio.onpause=()=>updUI(false);audio.onended=nextT;
-audio.ontimeupdate=()=>{
-  if(!audio.duration)return;
-  $('seekBar').value=(audio.currentTime/audio.duration)*100;
-  $('currentTime').textContent=fmt(audio.currentTime);
-  $('remainingTime').textContent='-'+fmt(audio.duration-audio.currentTime);
-};
-$('seekBar').oninput=e=>{if(audio.duration)audio.currentTime=(e.target.value/100)*audio.duration};
+    audio.onplay=()=>updUI(true);audio.onpause=()=>updUI(false);audio.onended=nextT;
+    audio.ontimeupdate=()=>{
+      if(!audio.duration)return;
+      el('seekBar').value=(audio.currentTime/audio.duration)*100;
+      el('currentTime').textContent=fmt(audio.currentTime);
+      el('remainingTime').textContent='-'+fmt(audio.duration-audio.currentTime);
+    };
+    el('seekBar').oninput=e=>{if(audio.duration)audio.currentTime=(e.target.value/100)*audio.duration};
 
-$('miniPlayBtn').onclick=e=>{e.stopPropagation();toggle()};
-$('miniNextBtn').onclick=e=>{e.stopPropagation();nextT()};
-￼('nextBtn').onclick=nextT;$('prevBtn').onclick=prevT;
-￼('fullPlayer').classList.add('open');
-￼('fullPlayer').classList.remove('open');
-￼('albumView').classList.remove('open');
-$('playAlbumBtn').onclick=()=>curAlb?.tracks.length&&playQ(curAlb,0,false);
-$('shuffleAlbumBtn').onclick=()=>curAlb?.tracks.length&&playQ(curAlb,0,true);
-$('deleteAlbumBtn').onclick=async()=>{
-  if(curAlb&&confirm(`Удалить альбом «${curAlb.title}»?`)){await delAlbum(curAlb.id);$('albumView').classList.remove('open');await renderLib()}
-};
+    el('miniPlayBtn').onclick=e=>{e.stopPropagation();toggle()};
+    el('miniNextBtn').onclick=e=>{e.stopPropagation();nextT()};
+    el('playPauseBtn').onclick=toggle;el('nextBtn').onclick=nextT;el('prevBtn').onclick=prevT;
+    el('miniPlayer').onclick=()=>el('fullPlayer').classList.add('open');
+    el('closeFullPlayerBtn').onclick=()=>el('fullPlayer').classList.remove('open');
+    el('closeAlbumViewBtn').onclick=()=>el('albumView').classList.remove('open');
+    el('playAlbumBtn').onclick=()=>curAlb&&curAlb.tracks.length&&playQ(curAlb,0,false);
+    el('shuffleAlbumBtn').onclick=()=>curAlb&&curAlb.tracks.length&&playQ(curAlb,0,true);
+    el('deleteAlbumBtn').onclick=async()=>{
+      if(curAlb&&confirm('Удалить альбом «'+curAlb.title+'»?')){await delAlbum(curAlb.id);el('albumView').classList.remove('open');await renderLib()}
+    };
 
-￼('addModal').classList.add('open');
-￼('addModal').classList.remove('open');
-￼('coverLabel').textContent=￼('coverInput').files[0].name}`:'Выбрать картинку';
-￼('tracksInput').files.length;$('tracksLabel').textContent=c?`✓ Выбрано треков: ${c}`:'Выбрать треки (MP3, M4A, WAV, FLAC)'};
+    el('openAddModalBtn').onclick=()=>el('addModal').classList.add('open');
+    el('closeModalBtn').onclick=()=>el('addModal').classList.remove('open');
+    el('coverInput').onchange=()=>el('coverLabel').textContent=el('coverInput').files[0]?'✓ '+el('coverInput').files[0].name:'Выбрать картинку';
+    el('tracksInput').onchange=()=>{const c=el('tracksInput').files.length;el('tracksLabel').textContent=c?'✓ Выбрано треков: '+c:'Выбрать треки (MP3, M4A, WAV, FLAC)'};
 
-$('saveAlbumBtn').onclick=async()=>{
-  const files=Array.from($('tracksInput').files);
-  if(!files.length)return alert('Выбери хотя бы один аудиофайл!');
-  const b=$('saveAlbumBtn');b.disabled=true;b.textContent='Сохранение...';
-  files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
-  const tracks=files.map((f,i)=>({id:`${Date.now()}_${i}`,name:f.name.replace(/\.[^/.]+$/,'').replace(/^\d+[\s._-]+/,''),audioBlob:f}));
-  await saveAlbum({id:String(Date.now()),title:￼('artistNameInput').value.trim()||'Неизвестный исполнитель',coverBlob:$('coverInput').files[0]||null,tracks,createdAt:Date.now()});
-  ￼('artistNameInput').value='';￼('tracksInput').value='';
-  ￼('tracksLabel').textContent='Выбрать треки (MP3, M4A, WAV, FLAC)';
-  b.disabled=false;b.textContent='Сохранить в медиатеку';
-  $('addModal').classList.remove('open');await renderLib();
-};
+    el('saveAlbumBtn').onclick=async()=>{
+      const files=Array.from(el('tracksInput').files);
+      if(!files.length)return alert('Выбери хотя бы один аудиофайл!');
+      const b=el('saveAlbumBtn');b.disabled=true;b.textContent='Сохранение...';
+      files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
+      const tracks=files.map((f,i)=>({id:Date.now()+'_'+i,name:f.name.replace(/\.[^/.]+$/,'').replace(/^\d+[\s._-]+/,''),audioBlob:f}));
+      await saveAlbum({id:String(Date.now()),title:el('albumNameInput').value.trim()||'Без названия',artist:el('artistNameInput').value.trim()||'Неизвестный исполнитель',coverBlob:el('coverInput').files[0]||null,tracks,createdAt:Date.now()});
+      el('albumNameInput').value='';el('artistNameInput').value='';el('coverInput').value='';el('tracksInput').value='';
+      el('coverLabel').textContent='Выбрать картинку';el('tracksLabel').textContent='Выбрать треки (MP3, M4A, WAV, FLAC)';
+      b.disabled=false;b.textContent='Сохранить в медиатеку';
+      el('addModal').classList.remove('open');await renderLib();
+    };
 
-const fmt=s=>!isFinite(s)?'0:00':`${Math.floor(s/60)}:${Math.floor(s%60)<10?'0':''}${Math.floor(s%60)}`;
-const esc=s=>s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-initDB().then(renderLib);
+    const fmt=s=>!isFinite(s)?'0:00':Math.floor(s/60)+':'+(Math.floor(s%60)<10?'0':'')+Math.floor(s%60);
+    const esc=s=>s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    initDB().then(renderLib);
+  </script>
+</body>
+</html>
