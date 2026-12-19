@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Музыка" />
   <meta name="theme-color" content="#000000" />
   <title>Музыка</title>
-  <link rel="stylesheet" href="./style.css?v=17" />
+  <link rel="stylesheet" href="./style.css?v=18" />
 </head>
 <body>
   <div class="header">
@@ -112,6 +112,7 @@
       </div>
 
       <div class="album-hero">
+        <p class="hero-top-desc" id="heroTopDesc" style="display:none"></p>
         <img class="hero-cover" id="heroCover" src="" alt="" />
         <h2 class="hero-title" id="heroTitle"></h2>
         <p class="hero-artist" id="heroArtist"></p>
@@ -137,11 +138,11 @@
             </svg>
           </button>
         </div>
-
-        <p class="hero-note" id="heroNote">Личная медиатека · lossless и локальное хранение</p>
       </div>
 
       <div class="track-list am-track-list" id="trackList"></div>
+
+      <div class="album-footer-meta" id="albumFooterMeta"></div>
     </div>
   </div>
 
@@ -209,6 +210,10 @@
         <label>Исполнитель</label>
         <input type="text" id="artistNameInput" placeholder="Например: Sting" />
       </div>
+      <div class="field" id="albumDescField">
+        <label>Описание над обложкой</label>
+        <textarea id="albumDescInput" rows="2" placeholder="Например: Возвращение к драйвовому рок-звучанию."></textarea>
+      </div>
       <div class="field">
         <label>Обложка</label>
         <div class="file-btn">
@@ -237,6 +242,6 @@
   </div>
 
   <audio id="audio"></audio>
-  <script src="./app.js?v=17"></script>
+  <script src="./app.js?v=18"></script>
 </body>
 </html>
