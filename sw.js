@@ -1,4 +1,4 @@
-const CACHE_NAME = 'apple-music-pwa-v6';
+const CACHE_NAME = 'apple-music-pwa-v7';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', (e) => {
