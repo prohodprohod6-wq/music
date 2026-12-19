@@ -251,16 +251,17 @@ body {
   display: flex;
   gap: 12px;
   width: 100%;
-  max-width: 340px;
+  max-width: none;
 }
 
 .action-btn {
-  flex: 1;
+  flex: 1 1 0;
+  width: 100%;
   background: var(--card);
   color: var(--acc);
   border: none;
   border-radius: 12px;
-  padding: 12px;
+  padding: 13px 14px;
   font-size: 16px;
   font-weight: 600;
   display: flex;
