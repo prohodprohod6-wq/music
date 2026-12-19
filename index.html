@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Музыка" />
   <meta name="theme-color" content="#000000" />
   <title>Музыка</title>
-  <link rel="stylesheet" href="./style.css?v=19" />
+  <link rel="stylesheet" href="./style.css?v=21" />
 </head>
 <body>
   <div class="header">
@@ -111,7 +111,6 @@
 
     <div class="album-content">
       <div class="album-hero">
-        <p class="hero-top-desc" id="heroTopDesc" style="display:none"></p>
         <img class="hero-cover" id="heroCover" src="" alt="" />
         <h2 class="hero-title" id="heroTitle"></h2>
         <p class="hero-artist" id="heroArtist"></p>
@@ -119,7 +118,7 @@
 
         <div class="hero-actions-am">
           <button class="circle-action-btn" id="shuffleAlbumBtn" aria-label="Перемешать">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" />
               <polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" />
               <line x1="4" y1="4" x2="9" y2="9" />
@@ -132,7 +131,7 @@
           </button>
 
           <button class="circle-action-btn active" id="albumCheckBtn" aria-label="В медиатеке">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </button>
@@ -212,10 +211,6 @@
         <label>Дата выхода / год</label>
         <input type="text" id="albumDateInput" placeholder="Например: 2018 или 11 ноября 2016" />
       </div>
-      <div class="field" id="albumDescField">
-        <label>Описание над обложкой</label>
-        <textarea id="albumDescInput" rows="3" placeholder="Короткое описание альбома..."></textarea>
-      </div>
       <div class="field">
         <label>Обложка</label>
         <div class="file-btn">
@@ -244,6 +239,6 @@
   </div>
 
   <audio id="audio"></audio>
-  <script src="./app.js?v=19"></script>
+  <script src="./app.js?v=21"></script>
 </body>
 </html>
