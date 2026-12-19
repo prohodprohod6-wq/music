@@ -1,5 +1,5 @@
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=17').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=18').catch(() => {});
 }
 
 const DEF_COV =
@@ -106,7 +106,7 @@ async function applyAlbumBackdropTint(blob) {
       count++;
     }
     if (count) {
-      const dr = Math.max(34, Math.round(r / count * 0.42));
+      const dr = Math.max(36, Math.round(r / count * 0.44));
       const dg = Math.max(18, Math.round(g / count * 0.34));
       const dbv = Math.max(24, Math.round(b / count * 0.38));
       document.documentElement.style.setProperty('--album-tint', `rgb(${dr}, ${dg}, ${dbv})`);
@@ -176,6 +176,19 @@ async function renderLib() {
   });
 }
 
+function formatAlbumDate(ts) {
+  if (!ts) return '';
+  try {
+    return new Date(ts).toLocaleDateString('ru-RU', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  } catch {
+    return '';
+  }
+}
+
 async function openAlbum(id) {
   curAlb = albums.find((a) => a.id === id);
   if (!curAlb) return;
@@ -186,6 +199,24 @@ async function openAlbum(id) {
   el('heroMeta').textContent = curAlb.isSingle
     ? `Сингл · ${curAlb.tracks.length} трек`
     : `Альбом · ${curAlb.tracks.length} треков`;
+
+  const topDesc = el('heroTopDesc');
+  if (curAlb.description && curAlb.description.trim()) {
+    topDesc.textContent = curAlb.description.trim();
+    topDesc.style.display = 'block';
+  } else {
+    topDesc.textContent = '';
+    topDesc.style.display = 'none';
+  }
+
+  const dateText = formatAlbumDate(curAlb.createdAt);
+  el('albumFooterMeta').innerHTML = `
+    <div class="album-footer-badge">Lossless · Локальная медиатека</div>
+    ${dateText ? `<div>${esc(dateText)}</div>` : ''}
+    <div>${curAlb.tracks.length} треков</div>
+    <div>℗ ${esc(curAlb.artist)}</div>
+  `;
+
   await applyAlbumBackdropTint(curAlb.coverBlob || null);
   renderTracks();
   el('albumView').classList.add('open');
@@ -520,6 +551,7 @@ function openAddModal(mode) {
   el('topDropdown').classList.remove('open');
   el('modalTitle').textContent = mode === 'song' ? 'Добавить песню' : 'Новый альбом';
   el('albumNameField').style.display = mode === 'song' ? 'none' : 'block';
+  el('albumDescField').style.display = mode === 'song' ? 'none' : 'block';
   el('tracksFieldLabel').textContent = mode === 'song' ? 'Аудиофайл' : 'Аудиофайлы (весь альбом)';
   el('addModal').classList.add('open');
 }
@@ -557,6 +589,7 @@ el('saveAlbumBtn').onclick = async () => {
     id: String(Date.now()),
     title: isSingle ? 'Синглы' : el('albumNameInput').value.trim() || 'Без названия',
     artist: el('artistNameInput').value.trim() || 'Неизвестный исполнитель',
+    description: isSingle ? '' : el('albumDescInput').value.trim(),
     coverBlob: el('coverInput').files[0] || null,
     tracks,
     isSingle,
@@ -567,6 +600,7 @@ el('saveAlbumBtn').onclick = async () => {
   renderDraftTracks();
   el('albumNameInput').value = '';
   el('artistNameInput').value = '';
+  el('albumDescInput').value = '';
   el('coverInput').value = '';
   el('tracksInput').value = '';
   el('coverLabel').textContent = 'Выбрать картинку';
