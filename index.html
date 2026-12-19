@@ -1,4 +1,95 @@
-<input type="text" id="artistNameInput" placeholder="Например: Travis Scott" />
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Музыка" />
+  <meta name="theme-color" content="#000000" />
+  <title>Музыка</title>
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff2d55'/%3E%3Cstop offset='100%25' stop-color='%23ff375f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath fill='%23fff' d='M356 120l-164 36c-10 2-16 10-16 20v162c-11-6-25-9-40-6-28 5-48 28-44 52 4 23 30 37 58 32 25-4 44-23 44-45V216l144-31v117c-11-6-25-9-40-6-28 5-48 28-44 52 4 23 30 37 58 32 25-4 44-23 44-45V138c0-12-10-20-22-18z'/%3E%3C/svg%3E" />
+</head>
+<body>
+
+  <div class="header">
+    <h1>Медиатека</h1>
+    <button class="add-btn" id="openAddModalBtn">+ Альбом</button>
+  </div>
+
+  <div class="section-title">Недавно добавленные</div>
+  <div class="albums-grid" id="albumsGrid"></div>
+
+  <div class="empty-state" id="emptyState">
+    <h3>Нет альбомов</h3>
+    <p>Нажми «+ Альбом» сверху, выбери обложку и аудиофайлы — всё сохранится в память телефона для прослушивания без интернета.</p>
+  </div>
+
+  <div class="album-view" id="albumView">
+    <div class="nav-bar">
+      <button class="back-btn" id="closeAlbumViewBtn">‹ Медиатека</button>
+      <button class="delete-album-btn" id="deleteAlbumBtn">Удалить</button>
+    </div>
+    <div class="album-hero">
+      <img class="hero-cover" id="heroCover" src="" alt="" />
+      <h2 class="hero-title" id="heroTitle"></h2>
+      <p class="hero-artist" id="heroArtist"></p>
+      <div class="hero-actions">
+        <button class="action-btn" id="playAlbumBtn">▶ Слушать</button>
+        <button class="action-btn" id="shuffleAlbumBtn">🔀 Перемешать</button>
+      </div>
+    </div>
+    <div class="track-list" id="trackList"></div>
+  </div>
+  <div class="mini-player" id="miniPlayer">
+    <img class="mini-cover" id="miniCover" src="" alt="" />
+    <div class="mini-title" id="miniTitle">Не воспроизводится</div>
+    <button class="mini-btn" id="miniPlayBtn">▶</button>
+    <button class="mini-btn" id="miniNextBtn">⏭</button>
+  </div>
+
+  <div class="full-player" id="fullPlayer">
+    <div class="player-bg" id="playerBg"></div>
+    <div class="grabber-wrap" id="closeFullPlayerBtn">
+      <div class="grabber"></div>
+    </div>
+    <div class="full-cover-wrap paused" id="fullCoverWrap">
+      <img id="fullCover" src="" alt="" />
+    </div>
+    <div>
+      <div class="full-meta">
+        <div class="full-track-title" id="fullTrackTitle">Трек</div>
+        <div class="full-artist-name" id="fullArtistName">Исполнитель</div>
+      </div>
+      <div class="progress-wrap">
+        <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" />
+        <div class="time-row">
+          <span id="currentTime">0:00</span>
+          <span id="remainingTime">-0:00</span>
+        </div>
+      </div>
+      <div class="controls-row">
+        <button class="ctrl-btn" id="prevBtn">⏮</button>
+        <button class="ctrl-btn play-pause-btn" id="playPauseBtn">▶</button>
+        <button class="ctrl-btn" id="nextBtn">⏭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="addModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>Новый альбом</h2>
+        <button class="close-modal" id="closeModalBtn">Отмена</button>
+      </div>
+      <div class="field">
+        <label>Название альбома</label>
+        <input type="text" id="albumNameInput" placeholder="Например: UTOPIA" />
+      </div>
+      <div class="field">
+        <label>Исполнитель</label>
+        <input type="text" id="artistNameInput" placeholder="Например: Travis Scott" />
       </div>
       <div class="field">
         <label>Обложка альбома</label>
