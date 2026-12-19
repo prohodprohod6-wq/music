@@ -1,5 +1,5 @@
-const CACHE_NAME = 'apple-music-pwa-v13';
-const ASSETS = ['./', './index.html', './style.css', './app.js'];
+const CACHE_NAME = 'apple-music-pwa-v17';
+const ASSETS = ['./', './index.html?v=17', './style.css?v=17', './app.js?v=17'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
@@ -16,7 +16,25 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  e.respondWith(
-    caches.match(e.request).then((cached) => cached || fetch(e.request))
-  );
+  const req = e.request;
+  const isDocOrStyle =
+    req.mode === 'navigate' ||
+    req.url.includes('.html') ||
+    req.url.includes('.css') ||
+    req.url.includes('.js');
+
+  if (isDocOrStyle) {
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  e.respondWith(caches.match(req).then((cached) => cached || fetch(req)));
 });
