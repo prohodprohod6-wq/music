@@ -328,6 +328,14 @@ audio.ontimeupdate = () => {
   el('currentTime').textContent = fmt(audio.currentTime);
   el('remainingTime').textContent = '-' + fmt(audio.duration - audio.currentTime);
 };
+function guessAudioMime(name = '') {
+  const ext = name.split('.').pop()?.toLowerCase() || '';
+  const map = { mp3: 'audio/mpeg', m4a: 'audio/mp4', alac: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', aiff: 'audio/aiff', aif: 'audio/aiff', ogg: 'audio/ogg', caf: 'audio/x-caf' };
+  return map[ext] || 'audio/*';
+}
+async function normalizeAudioFile(file) {
+  return new Blob([await file.arrayBuffer()], { type: file.type || guessAudioMime(file.name) });
+}
 el('seekBar').oninput = (e) => {
   if (audio.duration) audio.currentTime = (e.target.value / 100) * audio.duration;
 };
