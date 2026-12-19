@@ -210,11 +210,24 @@ body {
   background-image: linear-gradient(
     180deg,
     var(--album-bg-top) 0%,
+    var(--album-bg) 38%,
+    var(--album-bg) 100%
+  );
+  isolation: isolate;
+}
+
+.album-detail-view::before {
+  content: "";
+  position: fixed;
+  inset: -140px -20px;
+  background: linear-gradient(
+    180deg,
+    var(--album-bg-top) 0%,
     var(--album-bg) 42%,
     var(--album-bg) 100%
   );
-  background-attachment: local;
-  isolation: isolate;
+  z-index: -1;
+  pointer-events: none;
 }
 
 .album-sticky-bar {
@@ -256,8 +269,8 @@ body {
 .album-content {
   position: relative;
   z-index: 1;
-  min-height: calc(100dvh + 1px);
-  padding-bottom: calc(var(--sb) + 128px);
+  min-height: calc(100dvh + 160px);
+  padding-bottom: calc(var(--sb) + 168px);
 }
 
 .nav-bar {
@@ -295,14 +308,6 @@ body {
   text-align: center;
 }
 
-.hero-top-desc {
-  margin: 0 0 16px;
-  font-size: 15px;
-  line-height: 1.34;
-  color: rgba(255, 255, 255, 0.84);
-  max-width: 340px;
-}
-
 .hero-cover {
   width: 234px;
   height: 234px;
@@ -333,7 +338,7 @@ body {
   font-weight: 600;
   color: rgba(255, 255, 255, 0.56);
   letter-spacing: 0.01em;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .hero-actions-am {
@@ -346,47 +351,55 @@ body {
 }
 
 .circle-action-btn {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 0.5px solid rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(26px) saturate(1.55);
+  -webkit-backdrop-filter: blur(26px) saturate(1.55);
+  border: 0.5px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.22),
+    0 8px 22px rgba(0, 0, 0, 0.18);
+  color: rgba(255, 255, 255, 0.94);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition: transform 0.16s ease, background 0.16s ease;
 }
 
 .circle-action-btn:active {
   transform: scale(0.93);
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .play-pill-btn {
   flex: 1;
-  max-width: 214px;
-  height: 48px;
+  max-width: 224px;
+  height: 52px;
   border-radius: 999px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.96);
   color: #160c10;
-  border: none;
+  border: 0.5px solid rgba(255, 255, 255, 0.45);
   font-size: 17px;
   font-weight: 600;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.25px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 10px 26px rgba(0, 0, 0, 0.22);
+  transition: transform 0.16s ease, background 0.16s ease;
 }
 
 .play-pill-btn:active {
   transform: scale(0.97);
+  background: rgba(255, 255, 255, 0.88);
 }
 
 .track-list {
@@ -484,7 +497,7 @@ body {
 }
 
 .album-footer-meta {
-  padding: 20px 18px 36px;
+  padding: 20px 18px 44px;
   color: rgba(255, 255, 255, 0.56);
   font-size: 14px;
   line-height: 1.48;
@@ -798,8 +811,7 @@ input[type="range"]::-webkit-slider-thumb {
   margin-bottom: 6px;
 }
 
-.field input[type="text"],
-.field textarea {
+.field input[type="text"] {
   width: 100%;
   background: var(--surface);
   border: none;
@@ -809,7 +821,6 @@ input[type="range"]::-webkit-slider-thumb {
   font-size: 16px;
   font-family: inherit;
   outline: none;
-  resize: vertical;
 }
 
 .file-btn {
