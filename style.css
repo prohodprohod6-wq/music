@@ -9,7 +9,8 @@
   --brd: rgba(255, 255, 255, 0.12);
   --st: env(safe-area-inset-top, 20px);
   --sb: env(safe-area-inset-bottom, 20px);
-  --album-tint: #4a1925;
+  --album-bg: #2a181c;
+  --album-bg-top: #4b262e;
 }
 
 * {
@@ -190,11 +191,12 @@ body {
   background: var(--bg);
   z-index: 20;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
   padding: calc(var(--st) + 6px) 0 calc(var(--sb) + 128px);
   transform: translateX(100%);
   transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
 }
 
 .sub-view.open {
@@ -204,41 +206,58 @@ body {
 /* Apple Music Album Detail Layout */
 .album-detail-view {
   padding: 0;
-  background: transparent;
+  background-color: var(--album-bg);
+  background-image: linear-gradient(
+    180deg,
+    var(--album-bg-top) 0%,
+    var(--album-bg) 42%,
+    var(--album-bg) 100%
+  );
+  background-attachment: local;
+  isolation: isolate;
 }
 
-.album-backdrop {
-  position: fixed;
-  inset: -64px;
-  background:
-    radial-gradient(circle at 50% 10%, rgba(255, 255, 255, 0.14), transparent 55%),
-    linear-gradient(180deg, var(--album-tint) 0%, #2a1319 42%, #1d0e13 78%, #160a0e 100%);
-  background-size: cover;
-  background-position: center top;
-  filter: blur(48px) saturate(1.35);
-  transform: scale(1.2);
-  z-index: 0;
-  pointer-events: none;
-}
-
-.album-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+.album-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(var(--st) + 4px) 16px 10px;
   background: linear-gradient(
     180deg,
-    rgba(22, 11, 15, 0.24) 0%,
-    rgba(20, 10, 14, 0.56) 52%,
-    rgba(16, 8, 11, 0.86) 100%
+    color-mix(in srgb, var(--album-bg-top) 92%, transparent) 0%,
+    color-mix(in srgb, var(--album-bg) 72%, transparent) 72%,
+    transparent 100%
   );
+}
+
+.am-nav-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.am-nav-btn:active {
+  transform: scale(0.93);
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .album-content {
   position: relative;
   z-index: 1;
-  min-height: 100%;
-  padding-top: calc(var(--st) + 6px);
-  padding-bottom: calc(var(--sb) + 120px);
+  min-height: calc(100dvh + 1px);
+  padding-bottom: calc(var(--sb) + 128px);
 }
 
 .nav-bar {
@@ -253,19 +272,12 @@ body {
   height: 38px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   border: 0.5px solid rgba(255, 255, 255, 0.12);
   color: var(--txt);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-}
-
-.back-btn:active {
-  transform: scale(0.92);
-  background: rgba(255, 255, 255, 0.2);
 }
 
 .sub-header {
@@ -279,38 +291,38 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 8px 20px 18px;
+  padding: 4px 22px 18px;
   text-align: center;
 }
 
 .hero-top-desc {
-  margin: 0 0 12px;
-  font-size: 14px;
-  line-height: 1.32;
-  color: rgba(255, 255, 255, 0.78);
-  max-width: 330px;
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 1.34;
+  color: rgba(255, 255, 255, 0.84);
+  max-width: 340px;
 }
 
 .hero-cover {
-  width: 228px;
-  height: 228px;
+  width: 234px;
+  height: 234px;
   border-radius: 14px;
   object-fit: cover;
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
   margin-bottom: 18px;
   background: #1c1c1e;
 }
 
 .hero-title {
-  font-size: 23px;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.45px;
   margin: 0 0 4px;
-  line-height: 1.2;
+  line-height: 1.18;
 }
 
 .hero-artist {
-  font-size: 19px;
+  font-size: 20px;
   color: #ffffff;
   font-weight: 600;
   margin: 0 0 4px;
@@ -337,10 +349,10 @@ body {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 0.5px solid rgba(255, 255, 255, 0.12);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -351,12 +363,12 @@ body {
 
 .circle-action-btn:active {
   transform: scale(0.93);
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .play-pill-btn {
   flex: 1;
-  max-width: 210px;
+  max-width: 214px;
   height: 48px;
   border-radius: 999px;
   background: #ffffff;
@@ -370,7 +382,7 @@ body {
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
 }
 
 .play-pill-btn:active {
@@ -384,21 +396,21 @@ body {
 
 .am-track-list {
   padding: 0 18px;
-  border-top: 0.5px solid rgba(255, 255, 255, 0.12);
+  border-top: 0.5px solid rgba(255, 255, 255, 0.14);
 }
 
 .track-item {
   display: flex;
   align-items: center;
   padding: 13px 0;
-  border-bottom: 0.5px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.14);
   gap: 14px;
   cursor: pointer;
 }
 
 .track-num {
   width: 22px;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.52);
   font-size: 16px;
   font-weight: 500;
   text-align: center;
@@ -449,7 +461,7 @@ body {
   height: 22px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.18);
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.88);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -472,9 +484,9 @@ body {
 }
 
 .album-footer-meta {
-  padding: 20px 18px 28px;
-  color: rgba(255, 255, 255, 0.54);
-  font-size: 13px;
+  padding: 20px 18px 36px;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 14px;
   line-height: 1.48;
 }
 
@@ -482,9 +494,9 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.86);
   margin-bottom: 8px;
 }
 
