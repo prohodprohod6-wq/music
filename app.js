@@ -1,5 +1,5 @@
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=17').catch(() => {});
 }
 
 const DEF_COV =
@@ -17,6 +17,8 @@ const SVG_STAR =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
 const SVG_STAR_FILL =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+const SVG_DOWN_BADGE =
+  '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>';
 
 let db = null;
 let albums = [];
@@ -24,6 +26,8 @@ let curAlb = null;
 let queue = [];
 let qIdx = -1;
 let addMode = 'album';
+let draftFiles = [];
+let dragIdx = null;
 let covUrl = null;
 let audUrl = null;
 let favIds = new Set(JSON.parse(localStorage.getItem('favTrackIds') || '[]'));
@@ -40,6 +44,9 @@ const esc = (s = '') =>
   String(s).replace(/[&<>"']/g, (m) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])
   );
+
+const cleanTrackName = (filename = '') =>
+  filename.replace(/\.[^/.]+$/, '').replace(/^\d+[\s._-]+/, '');
 
 function guessAudioMime(name = '') {
   const ext = name.split('.').pop()?.toLowerCase() || '';
@@ -62,6 +69,51 @@ async function normalizeAudioFile(file) {
   return new Blob([await file.arrayBuffer()], {
     type: file.type || guessAudioMime(file.name),
   });
+}
+
+async function applyAlbumBackdropTint(blob) {
+  const backdrop = el('albumBackdrop');
+  if (!blob) {
+    backdrop.style.backgroundImage = 'none';
+    document.documentElement.style.setProperty('--album-tint', '#3d1822');
+    return;
+  }
+
+  const url = URL.createObjectURL(blob);
+  backdrop.style.backgroundImage = `url("${url}")`;
+
+  try {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 24;
+    canvas.height = 24;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, 24, 24);
+    const data = ctx.getImageData(0, 0, 24, 24).data;
+
+    let r = 0, g = 0, b = 0, count = 0;
+    for (let i = 0; i < data.length; i += 16) {
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      count++;
+    }
+    if (count) {
+      const dr = Math.max(34, Math.round(r / count * 0.42));
+      const dg = Math.max(18, Math.round(g / count * 0.34));
+      const dbv = Math.max(24, Math.round(b / count * 0.38));
+      document.documentElement.style.setProperty('--album-tint', `rgb(${dr}, ${dg}, ${dbv})`);
+    }
+  } catch {
+    document.documentElement.style.setProperty('--album-tint', '#451824');
+  }
 }
 
 function initDB() {
@@ -124,12 +176,17 @@ async function renderLib() {
   });
 }
 
-function openAlbum(id) {
+async function openAlbum(id) {
   curAlb = albums.find((a) => a.id === id);
   if (!curAlb) return;
-  el('heroCover').src = curAlb.coverBlob ? URL.createObjectURL(curAlb.coverBlob) : DEF_COV;
+  const coverUrl = curAlb.coverBlob ? URL.createObjectURL(curAlb.coverBlob) : DEF_COV;
+  el('heroCover').src = coverUrl;
   el('heroTitle').textContent = curAlb.title;
   el('heroArtist').textContent = curAlb.artist;
+  el('heroMeta').textContent = curAlb.isSingle
+    ? `Сингл · ${curAlb.tracks.length} трек`
+    : `Альбом · ${curAlb.tracks.length} треков`;
+  await applyAlbumBackdropTint(curAlb.coverBlob || null);
   renderTracks();
   el('albumView').classList.add('open');
 }
@@ -139,8 +196,6 @@ function renderTracks() {
   list.innerHTML = '';
   if (!curAlb) return;
 
-  const cover = curAlb.coverBlob ? URL.createObjectURL(curAlb.coverBlob) : DEF_COV;
-
   curAlb.tracks.forEach((t, i) => {
     const isPlaying = queue[qIdx] && queue[qIdx].id === t.id;
     const isFav = favIds.has(t.id);
@@ -148,16 +203,11 @@ function renderTracks() {
     row.className = `track-item${isPlaying ? ' playing' : ''}`;
     row.innerHTML = `
       <div class="track-num">${i + 1}</div>
-      <img class="track-thumb" src="${cover}" alt="" />
       <div class="track-info">
         <div class="track-name">${esc(t.name)}</div>
-        <div class="track-sub">${esc(curAlb.artist)}</div>
       </div>
+      <span class="track-badge" title="Сохранено локально">${SVG_DOWN_BADGE}</span>
       <button class="icon-sm${isFav ? ' fav' : ''}" type="button" aria-label="Избранное">${isFav ? SVG_STAR_FILL : SVG_STAR}</button>
-      <div class="track-controls-inline">
-        <button class="order-btn" type="button" data-d="-1">↑</button>
-        <button class="order-btn" type="button" data-d="1">↓</button>
-      </div>
     `;
 
     row.onclick = () =>
@@ -177,18 +227,6 @@ function renderTracks() {
       e.stopPropagation();
       toggleFav(t.id);
     };
-
-    row.querySelectorAll('.order-btn').forEach((btn) => {
-      btn.onclick = async (e) => {
-        e.stopPropagation();
-        const target = i + Number(btn.dataset.d);
-        if (target < 0 || target >= curAlb.tracks.length) return;
-        [curAlb.tracks[i], curAlb.tracks[target]] = [curAlb.tracks[target], curAlb.tracks[i]];
-        await saveAlbum(curAlb);
-        albums = await getAlbums();
-        renderTracks();
-      };
-    });
 
     list.appendChild(row);
   });
@@ -338,6 +376,58 @@ function openSection(section) {
   el('listView').classList.add('open');
 }
 
+function moveDraftTrack(fromIdx, toIdx) {
+  if (toIdx < 0 || toIdx >= draftFiles.length || fromIdx === toIdx) return;
+  const [moved] = draftFiles.splice(fromIdx, 1);
+  draftFiles.splice(toIdx, 0, moved);
+  renderDraftTracks();
+}
+
+function renderDraftTracks() {
+  const wrap = el('draftTracksWrap');
+  const list = el('draftTracksList');
+  if (!draftFiles.length) {
+    wrap.style.display = 'none';
+    list.innerHTML = '';
+    return;
+  }
+
+  wrap.style.display = 'block';
+  list.innerHTML = '';
+
+  draftFiles.forEach((file, idx) => {
+    const row = document.createElement('div');
+    row.className = 'draft-track-row';
+    row.draggable = true;
+    row.innerHTML = `
+      <span class="draft-num">${idx + 1}</span>
+      <span class="draft-name">${esc(cleanTrackName(file.name))}</span>
+      <button class="draft-move-btn" type="button" aria-label="Вверх">↑</button>
+      <button class="draft-move-btn" type="button" aria-label="Вниз">↓</button>
+    `;
+
+    row.addEventListener('dragstart', () => {
+      dragIdx = idx;
+      row.classList.add('dragging');
+    });
+    row.addEventListener('dragend', () => {
+      dragIdx = null;
+      row.classList.remove('dragging');
+    });
+    row.addEventListener('dragover', (e) => e.preventDefault());
+    row.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (dragIdx !== null && dragIdx !== idx) moveDraftTrack(dragIdx, idx);
+    });
+
+    const [upBtn, downBtn] = row.querySelectorAll('.draft-move-btn');
+    upBtn.onclick = () => moveDraftTrack(idx, idx - 1);
+    downBtn.onclick = () => moveDraftTrack(idx, idx + 1);
+
+    list.appendChild(row);
+  });
+}
+
 const toggle = () => audio.src && (audio.paused ? audio.play() : audio.pause());
 const nextT = () => qIdx + 1 < queue.length && playAt(qIdx + 1);
 const prevT = () => (audio.currentTime > 3 ? (audio.currentTime = 0) : qIdx > 0 && playAt(qIdx - 1));
@@ -400,7 +490,13 @@ el('shuffleAlbumBtn').onclick = () =>
     true
   );
 
-el('deleteAlbumBtn').onclick = async () => {
+el('albumCheckBtn').onclick = () => {
+  if (!curAlb) return;
+  const firstFav = curAlb.tracks[0];
+  if (firstFav) toggleFav(firstFav.id);
+};
+
+el('albumMoreBtn').onclick = async () => {
   if (curAlb && confirm(`Удалить альбом «${curAlb.title}»?`)) {
     await delAlbum(curAlb.id);
     el('albumView').classList.remove('open');
@@ -436,22 +532,22 @@ el('coverInput').onchange = () => {
   el('coverLabel').textContent = f ? `✓ ${f.name}` : 'Выбрать картинку';
 };
 el('tracksInput').onchange = () => {
-  const c = el('tracksInput').files.length;
+  draftFiles = Array.from(el('tracksInput').files);
+  const c = draftFiles.length;
   el('tracksLabel').textContent = c ? `✓ Выбрано файлов: ${c}` : 'Выбрать треки (MP3, M4A, WAV, FLAC)';
+  renderDraftTracks();
 };
 
 el('saveAlbumBtn').onclick = async () => {
-  const files = Array.from(el('tracksInput').files);
-  if (!files.length) return alert('Выбери хотя бы один аудиофайл!');
+  if (!draftFiles.length) return alert('Выбери хотя бы один аудиофайл!');
   const btn = el('saveAlbumBtn');
   btn.disabled = true;
   btn.textContent = 'Сохранение...';
 
-  files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
   const tracks = await Promise.all(
-    files.map(async (f, i) => ({
+    draftFiles.map(async (f, i) => ({
       id: `${Date.now()}_${i}`,
-      name: f.name.replace(/\.[^/.]+$/, '').replace(/^\d+[\s._-]+/, ''),
+      name: cleanTrackName(f.name),
       audioBlob: await normalizeAudioFile(f),
     }))
   );
@@ -467,6 +563,8 @@ el('saveAlbumBtn').onclick = async () => {
     createdAt: Date.now(),
   });
 
+  draftFiles = [];
+  renderDraftTracks();
   el('albumNameInput').value = '';
   el('artistNameInput').value = '';
   el('coverInput').value = '';
