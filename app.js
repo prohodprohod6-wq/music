@@ -41,6 +41,29 @@ const esc = (s = '') =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])
   );
 
+function guessAudioMime(name = '') {
+  const ext = name.split('.').pop()?.toLowerCase() || '';
+  const map = {
+    mp3: 'audio/mpeg',
+    m4a: 'audio/mp4',
+    alac: 'audio/mp4',
+    aac: 'audio/aac',
+    wav: 'audio/wav',
+    flac: 'audio/flac',
+    aiff: 'audio/aiff',
+    aif: 'audio/aiff',
+    ogg: 'audio/ogg',
+    caf: 'audio/x-caf',
+  };
+  return map[ext] || 'audio/*';
+}
+
+async function normalizeAudioFile(file) {
+  return new Blob([await file.arrayBuffer()], {
+    type: file.type || guessAudioMime(file.name),
+  });
+}
+
 function initDB() {
   return new Promise((res, rej) => {
     const req = indexedDB.open('AppleMusicDB', 1);
@@ -328,14 +351,6 @@ audio.ontimeupdate = () => {
   el('currentTime').textContent = fmt(audio.currentTime);
   el('remainingTime').textContent = '-' + fmt(audio.duration - audio.currentTime);
 };
-function guessAudioMime(name = '') {
-  const ext = name.split('.').pop()?.toLowerCase() || '';
-  const map = { mp3: 'audio/mpeg', m4a: 'audio/mp4', alac: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', aiff: 'audio/aiff', aif: 'audio/aiff', ogg: 'audio/ogg', caf: 'audio/x-caf' };
-  return map[ext] || 'audio/*';
-}
-async function normalizeAudioFile(file) {
-  return new Blob([await file.arrayBuffer()], { type: file.type || guessAudioMime(file.name) });
-}
 el('seekBar').oninput = (e) => {
   if (audio.duration) audio.currentTime = (e.target.value / 100) * audio.duration;
 };
@@ -434,12 +449,12 @@ el('saveAlbumBtn').onclick = async () => {
 
   files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
   const tracks = await Promise.all(
-  files.map(async (f, i) => ({
-    id: `${Date.now()}_${i}`,
-    name: f.name.replace(/\.[^/.]+$/, '').replace(/^\d+[\s._-]+/, ''),
-    audioBlob: await normalizeAudioFile(f),
-  }))
-);
+    files.map(async (f, i) => ({
+      id: `${Date.now()}_${i}`,
+      name: f.name.replace(/\.[^/.]+$/, '').replace(/^\d+[\s._-]+/, ''),
+      audioBlob: await normalizeAudioFile(f),
+    }))
+  );
 
   const isSingle = addMode === 'song';
   await saveAlbum({
