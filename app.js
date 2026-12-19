@@ -5,7 +5,7 @@ if ('serviceWorker' in navigator) {
     refreshing = true;
     window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=19').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=21').catch(() => {});
 }
 
 const DEF_COV =
@@ -202,15 +202,6 @@ async function openAlbum(id) {
   el('heroMeta').textContent = curAlb.isSingle
     ? `Сингл · ${curAlb.tracks.length} трек`
     : `Альбом · ${curAlb.tracks.length} треков`;
-
-  const topDesc = el('heroTopDesc');
-  if (curAlb.description && curAlb.description.trim()) {
-    topDesc.textContent = curAlb.description.trim();
-    topDesc.style.display = 'block';
-  } else {
-    topDesc.textContent = '';
-    topDesc.style.display = 'none';
-  }
 
   const releaseDate = (curAlb.releaseDate || '').trim();
   el('albumFooterMeta').innerHTML = `
@@ -557,7 +548,6 @@ function openAddModal(mode) {
   el('modalTitle').textContent = mode === 'song' ? 'Добавить песню' : 'Новый альбом';
   el('albumNameField').style.display = mode === 'song' ? 'none' : 'block';
   el('albumDateField').style.display = mode === 'song' ? 'none' : 'block';
-  el('albumDescField').style.display = mode === 'song' ? 'none' : 'block';
   el('tracksFieldLabel').textContent = mode === 'song' ? 'Аудиофайл' : 'Аудиофайлы (весь альбом)';
   el('addModal').classList.add('open');
 }
@@ -596,7 +586,6 @@ el('saveAlbumBtn').onclick = async () => {
     title: isSingle ? 'Синглы' : el('albumNameInput').value.trim() || 'Без названия',
     artist: el('artistNameInput').value.trim() || 'Неизвестный исполнитель',
     releaseDate: isSingle ? '' : el('albumDateInput').value.trim(),
-    description: isSingle ? '' : el('albumDescInput').value.trim(),
     coverBlob: el('coverInput').files[0] || null,
     tracks,
     isSingle,
@@ -608,7 +597,6 @@ el('saveAlbumBtn').onclick = async () => {
   el('albumNameInput').value = '';
   el('artistNameInput').value = '';
   el('albumDateInput').value = '';
-  el('albumDescInput').value = '';
   el('coverInput').value = '';
   el('tracksInput').value = '';
   el('coverLabel').textContent = 'Выбрать картинку';
