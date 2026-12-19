@@ -1,278 +1,146 @@
-if ('serviceWorker' in navigator) {
-navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+const DEF_COV="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' fill='%232c2c2e'/%3E%3Cpath fill='%238e8e93' d='M195 75l-82 18c-5 1-8 5-8 10v81c-5-3-12-4-20-3-14 2-24 14-22 26 2 11 15 18 29 16 12-2 22-11 22-22v-78l72-15v58c-5-3-12-4-20-3-14 2-24 14-22 26 2 11 15 18 29 16 12-2 22-11 22-22V84c0-6-5-10-10-9z'/%3E%3C/svg%3E";
+let db,albums=[],curAlb=null,queue=[],qIdx=-1,covUrl=null,audUrl=null;
+const =id=>document.getElementById(id),audio=('audio');
 
-const DEFAULT_COVER = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' fill='%232c2c2e'/%3E%3Cpath fill='%238e8e93' d='M195 75l-82 18c-5 1-8 5-8 10v81c-5-3-12-4-20-3-14 2-24 14-22 26 2 11 15 18 29 16 12-2 22-11 22-22v-78l72-15v58c-5-3-12-4-20-3-14 2-24 14-22 26 2 11 15 18 29 16 12-2 22-11 22-22V84c0-6-5-10-10-9z'/%3E%3C/svg%3E";
-
-const DB_NAME = 'AppleMusicOfflineDB';
-const DB_VERSION = 1;
-let db;
-
-function initDB() {
-return new Promise((resolve, reject) => {
-const req = indexedDB.open(DB_NAME, DB_VERSION);
-req.onupgradeneeded = (e) => {
-const database = e.target.result;
-if (!database.objectStoreNames.contains('albums')) {
-database.createObjectStore('albums', { keyPath: 'id' });
-}
-};
-req.onsuccess = (e) => { db = e.target.result; resolve(db); };
-req.onerror = (e) => reject(e);
+function initDB(){
+return new Promise((res,rej)=>{
+const r=indexedDB.open('AppleMusicDB',1);
+r.onupgradeneeded=e=>e.target.result.createObjectStore('albums',{keyPath:'id'});
+r.onsuccess=e=>{db=e.target.result;res(db)};
+r.onerror=rej;
 });
 }
-
-function getAllAlbums() {
-return new Promise((resolve) => {
-const tx = db.transaction('albums', 'readonly');
-const req = tx.objectStore('albums').getAll();
-req.onsuccess = () => resolve(req.result.sort((a, b) => b.createdAt - a.createdAt));
+const getAlbums=()=>new Promise(res=>{
+const r=db.transaction('albums','readonly').objectStore('albums').getAll();
+r.onsuccess=()=>res(r.result.sort((a,b)=>b.createdAt-a.createdAt));
 });
-}
-
-function saveAlbumToDB(album) {
-return new Promise((resolve, reject) => {
-const tx = db.transaction('albums', 'readwrite');
-tx.objectStore('albums').put(album);
-tx.oncomplete = () => resolve();
-tx.onerror = (e) => reject(e);
+const saveAlbum=a=>new Promise((res,rej)=>{
+const tx=db.transaction('albums','readwrite');
+tx.objectStore('albums').put(a);
+tx.oncomplete=res;tx.onerror=rej;
 });
-}
-
-function deleteAlbumFromDB(id) {
-return new Promise((resolve) => {
-const tx = db.transaction('albums', 'readwrite');
+const delAlbum=id=>new Promise(res=>{
+const tx=db.transaction('albums','readwrite');
 tx.objectStore('albums').delete(id);
-tx.oncomplete = () => resolve();
+tx.oncomplete=res;
+});
+
+async function renderLib(){
+albums=await getAlbums();
+const g=$('albumsGrid');g.innerHTML='';
+$('emptyState').style.display=albums.length?'none':'block';
+albums.forEach(a=>{
+const u=a.coverBlob?URL.createObjectURL(a.coverBlob):DEF_COV;
+const d=document.createElement('div');d.className='album-card';
+d.innerHTML=<div class="album-cover-wrap"><img src="${u}"></div><div class="album-title">${esc(a.title)}</div><div class="album-artist">${esc(a.artist)}</div>;
+d.onclick=()=>openAlb(a.id);
+g.appendChild(d);
 });
 }
 
-let albums = [], currentAlbum = null, queue = [], queueIndex = -1;
-let activeCoverUrl = null, activeAudioUrl = null;
+function openAlb(id){
+curAlb=albums.find(a=>a.id===id);if(!curAlb)return;
+$('heroCover').src=curAlb.coverBlob?URL.createObjectURL(curAlb.coverBlob):DEF_COV;
+$('heroTitle').textContent=curAlb.title;
+$('heroArtist').textContent=curAlb.artist;
+renderTracks();
+$('albumView').classList.add('open');
+}
 
-const audio = document.getElementById('audio');
-const albumsGrid = document.getElementById('albumsGrid');
-const emptyState = document.getElementById('emptyState');
-const albumView = document.getElementById('albumView');
-const miniPlayer = document.getElementById('miniPlayer');
-const fullPlayer = document.getElementById('fullPlayer');
-
-async function renderLibrary() {
-albums = await getAllAlbums();
-albumsGrid.innerHTML = '';
-emptyState.style.display = albums.length ? 'none' : 'block';
-
-albums.forEach((album) => {
-const coverUrl = album.coverBlob ? URL.createObjectURL(album.coverBlob) : DEFAULT_COVER;
-const card = document.createElement('div');
-card.className = 'album-card';
-card.innerHTML = <div class="album-cover-wrap"><img src="${coverUrl}" alt="" /></div> <div class="album-title">${escapeHtml(album.title)}</div> <div class="album-artist">${escapeHtml(album.artist)}</div>;
-card.onclick = () => openAlbum(album.id);
-albumsGrid.appendChild(card);
+function renderTracks(){
+const l=$('trackList');l.innerHTML='';
+curAlb.tracks.forEach((t,i)=>{
+const pl=queue[qIdx]&&queue[qIdx].id===t.id;
+const r=document.createElement('div');r.className='track-item'+(pl?' playing':'');
+r.innerHTML=<div class="track-num">${i+1}</div><div class="track-info"><div class="track-name">${esc(t.name)}</div></div><div class="track-controls-inline"><button class="order-btn" data-d="-1">↑</button><button class="order-btn" data-d="1">↓</button></div>;
+r.querySelector('.track-info').onclick=()=>playQ(curAlb,i);
+r.querySelector('.track-num').onclick=()=>playQ(curAlb,i);
+r.querySelectorAll('.order-btn').forEach(b=>b.onclick=async e=>{
+e.stopPropagation();
+const ti=i+Number(b.dataset.d);
+if(ti<0||ti>=curAlb.tracks.length)return;
+[curAlb.tracks[i],curAlb.tracks[ti]]=[curAlb.tracks[ti],curAlb.tracks[i]];
+await saveAlbum(curAlb);renderTracks();
+});
+l.appendChild(r);
 });
 }
-
-function openAlbum(albumId) {
-currentAlbum = albums.find((a) => a.id === albumId);
-if (!currentAlbum) return;
-const coverUrl = currentAlbum.coverBlob ? URL.createObjectURL(currentAlbum.coverBlob) : DEFAULT_COVER;
-document.getElementById('heroCover').src = coverUrl;
-document.getElementById('heroTitle').textContent = currentAlbum.title;
-document.getElementById('heroArtist').textContent = currentAlbum.artist;
-renderTrackList();
-albumView.classList.add('open');
+function playQ(alb,idx,shuf=false){
+let c=alb.tracks.map(t=>({...t,albumTitle:alb.title,artist:alb.artist,coverBlob:alb.coverBlob}));
+if(shuf){c.sort(()=>Math.random()-.5);idx=0}
+queue=c;playAt(idx);
 }
 
-function renderTrackList() {
-const trackList = document.getElementById('trackList');
-trackList.innerHTML = '';
-
-currentAlbum.tracks.forEach((track, idx) => {
-const isPlaying = queue[queueIndex] && queue[queueIndex].id === track.id;
-const row = document.createElement('div');
-row.className = 'track-item' + (isPlaying ? ' playing' : '');
-row.innerHTML = <div class="track-num">${idx + 1}</div> <div class="track-info"><div class="track-name">${escapeHtml(track.name)}</div></div> <div class="track-controls-inline"> <button class="order-btn" data-dir="-1">↑</button> <button class="order-btn" data-dir="1">↓</button> </div>;
-row.querySelector('.track-info').onclick = () => playQueue(currentAlbum, idx);
-row.querySelector('.track-num').onclick = () => playQueue(currentAlbum, idx);
-
-row.querySelectorAll('.order-btn').forEach((btn) => {
-  btn.onclick = async (e) => {
-    e.stopPropagation();
-    const dir = Number(btn.dataset.dir);
-    const targetIdx = idx + dir;
-    if (targetIdx < 0 || targetIdx >= currentAlbum.tracks.length) return;
-    [currentAlbum.tracks[idx], currentAlbum.tracks[targetIdx]] = [currentAlbum.tracks[targetIdx], currentAlbum.tracks[idx]];
-    await saveAlbumToDB(currentAlbum);
-    renderTrackList();
-  };
-});
-trackList.appendChild(row);
-});
-}
-function playQueue(album, startIndex, shuffle = false) {
-let tracksCopy = album.tracks.map((t) => ({
-...t, albumTitle: album.title, artist: album.artist, coverBlob: album.coverBlob
-}));
-if (shuffle) {
-tracksCopy.sort(() => Math.random() - 0.5);
-startIndex = 0;
-}
-queue = tracksCopy;
-playTrackAt(startIndex);
-}
-
-function playTrackAt(index) {
-if (index < 0 || index >= queue.length) return;
-queueIndex = index;
-const track = queue[queueIndex];
-
-if (activeAudioUrl) URL.revokeObjectURL(activeAudioUrl);
-if (activeCoverUrl) URL.revokeObjectURL(activeCoverUrl);
-
-activeAudioUrl = URL.createObjectURL(track.audioBlob);
-activeCoverUrl = track.coverBlob ? URL.createObjectURL(track.coverBlob) : DEFAULT_COVER;
-
-audio.src = activeAudioUrl;
-audio.play();
-
-miniPlayer.classList.add('visible');
-document.getElementById('miniCover').src = activeCoverUrl;
-document.getElementById('miniTitle').textContent = track.name;
-document.getElementById('fullCover').src = activeCoverUrl;
-document.getElementById('playerBg').style.backgroundImage = url('${activeCoverUrl}');
-document.getElementById('fullTrackTitle').textContent = track.name;
-document.getElementById('fullArtistName').textContent = ${track.artist} — ${track.albumTitle};
-
-updatePlayStateUI(true);
-if (currentAlbum) renderTrackList();
-
-if ('mediaSession' in navigator) {
-navigator.mediaSession.metadata = new MediaMetadata({
-title: track.name,
-artist: track.artist,
-album: track.albumTitle,
-artwork: [{ src: activeCoverUrl, sizes: '512x512', type: 'image/png' }]
-});
-navigator.mediaSession.setActionHandler('play', () => audio.play());
-navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-navigator.mediaSession.setActionHandler('previoustrack', prevTrack);
-navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
+function playAt(idx){
+if(idx<0||idx>=queue.length)return;
+qIdx=idx;const t=queue[qIdx];
+if(audUrl)URL.revokeObjectURL(audUrl);
+if(covUrl)URL.revokeObjectURL(covUrl);
+audUrl=URL.createObjectURL(t.audioBlob);
+covUrl=t.coverBlob?URL.createObjectURL(t.coverBlob):DEF_COV;
+audio.src=audUrl;audio.play();
+$('miniPlayer').classList.add('visible');
+('miniCover').src=covUrl;('miniTitle').textContent=t.name;
+('fullCover').src=covUrl;('playerBg').style.backgroundImage=url('${covUrl}');
+('fullTrackTitle').textContent=t.name;('fullArtistName').textContent=${t.artist} — ${t.albumTitle};
+updUI(true);if(curAlb)renderTracks();
+if('mediaSession' in navigator){
+navigator.mediaSession.metadata=new MediaMetadata({title:t.name,artist:t.artist,album:t.albumTitle,artwork:[{src:covUrl,sizes:'512x512',type:'image/png'}]});
+navigator.mediaSession.setActionHandler('play',()=>audio.play());
+navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
+navigator.mediaSession.setActionHandler('previoustrack',prevT);
+navigator.mediaSession.setActionHandler('nexttrack',nextT);
 }
 }
 
-function updatePlayStateUI(isPlaying) {
-const icon = isPlaying ? '❚❚' : '▶';
-document.getElementById('miniPlayBtn').textContent = icon;
-document.getElementById('playPauseBtn').textContent = icon;
-document.getElementById('fullCoverWrap').classList.toggle('paused', !isPlaying);
+function updUI(p){
+const ic=p?'❚❚':'▶';
+('miniPlayBtn').textContent=ic;('playPauseBtn').textContent=ic;
+$('fullCoverWrap').classList.toggle('paused',!p);
 }
+const toggle=()=>audio.src&&(audio.paused?audio.play():audio.pause());
+const nextT=()=>qIdx+1<queue.length&&playAt(qIdx+1);
+const prevT=()=>audio.currentTime>3?(audio.currentTime=0):(qIdx>0&&playAt(qIdx-1));
 
-function togglePlay() {
-if (!audio.src) return;
-audio.paused ? audio.play() : audio.pause();
-}
+audio.onplay=()=>updUI(true);audio.onpause=()=>updUI(false);audio.onended=nextT;
+audio.ontimeupdate=()=>{
+if(!audio.duration)return;
+$('seekBar').value=(audio.currentTime/audio.duration)*100;
+$('currentTime').textContent=fmt(audio.currentTime);
+$('remainingTime').textContent='-'+fmt(audio.duration-audio.currentTime);
+};
+$('seekBar').oninput=e=>{if(audio.duration)audio.currentTime=(e.target.value/100)*audio.duration};
 
-function nextTrack() { if (queueIndex + 1 < queue.length) playTrackAt(queueIndex + 1); }
-function prevTrack() {
-if (audio.currentTime > 3) audio.currentTime = 0;
-else if (queueIndex > 0) playTrackAt(queueIndex - 1);
-}
-
-audio.addEventListener('play', () => updatePlayStateUI(true));
-audio.addEventListener('pause', () => updatePlayStateUI(false));
-audio.addEventListener('ended', nextTrack);
-audio.addEventListener('timeupdate', () => {
-if (!audio.duration) return;
-document.getElementById('seekBar').value = (audio.currentTime / audio.duration) * 100;
-document.getElementById('currentTime').textContent = formatTime(audio.currentTime);
-document.getElementById('remainingTime').textContent = '-' + formatTime(audio.duration - audio.currentTime);
-});
-
-document.getElementById('seekBar').addEventListener('input', (e) => {
-if (audio.duration) audio.currentTime = (e.target.value / 100) * audio.duration;
-});
-
-document.getElementById('miniPlayBtn').onclick = (e) => { e.stopPropagation(); togglePlay(); };
-document.getElementById('miniNextBtn').onclick = (e) => { e.stopPropagation(); nextTrack(); };
-document.getElementById('playPauseBtn').onclick = togglePlay;
-document.getElementById('nextBtn').onclick = nextTrack;
-document.getElementById('prevBtn').onclick = prevTrack;
-miniPlayer.onclick = () => fullPlayer.classList.add('open');
-document.getElementById('closeFullPlayerBtn').onclick = () => fullPlayer.classList.remove('open');
-document.getElementById('closeAlbumViewBtn').onclick = () => albumView.classList.remove('open');
-
-document.getElementById('playAlbumBtn').onclick = () => { if (currentAlbum?.tracks.length) playQueue(currentAlbum, 0, false); };
-document.getElementById('shuffleAlbumBtn').onclick = () => { if (currentAlbum?.tracks.length) playQueue(currentAlbum, 0, true); };
-
-document.getElementById('deleteAlbumBtn').onclick = async () => {
-if (currentAlbum && confirm(Удалить альбом «${currentAlbum.title}»?)) {
-  await deleteAlbumFromDB(currentAlbum.id);
-albumView.classList.remove('open');
-await renderLibrary();
-}
+$('miniPlayBtn').onclick=e=>{e.stopPropagation();toggle()};
+$('miniNextBtn').onclick=e=>{e.stopPropagation();nextT()};
+('playPauseBtn').onclick=toggle;('nextBtn').onclick=nextT;$('prevBtn').onclick=prevT;
+('miniPlayer').onclick=()=>('fullPlayer').classList.add('open');
+('closeFullPlayerBtn').onclick=()=>('fullPlayer').classList.remove('open');
+('closeAlbumViewBtn').onclick=()=>('albumView').classList.remove('open');
+$('playAlbumBtn').onclick=()=>curAlb?.tracks.length&&playQ(curAlb,0,false);
+$('shuffleAlbumBtn').onclick=()=>curAlb?.tracks.length&&playQ(curAlb,0,true);
+$('deleteAlbumBtn').onclick=async()=>{
+if(curAlb&&confirm(Удалить альбом «${curAlb.title}»?)){await delAlbum(curAlb.id);$('albumView').classList.remove('open');await renderLib()}
 };
 
-const addModal = document.getElementById('addModal');
-const coverInput = document.getElementById('coverInput');
-const tracksInput = document.getElementById('tracksInput');
+('openAddModalBtn').onclick=()=>('addModal').classList.add('open');
+('closeModalBtn').onclick=()=>('addModal').classList.remove('open');
+('coverInput').onchange=()=>('coverLabel').textContent=('coverInput').files[0]?`✓ ${('coverInput').files[0].name}:'Выбрать картинку'; ('tracksInput').onchange=()=>{const c=('tracksInput').files.length;$('tracksLabel').textContent=c?✓ Выбрано треков: ${c}`:'Выбрать треки (MP3, M4A, WAV, FLAC)'};
 
-document.getElementById('openAddModalBtn').onclick = () => addModal.classList.add('open');
-document.getElementById('closeModalBtn').onclick = () => addModal.classList.remove('open');
-
-coverInput.onchange = () => {
-document.getElementById('coverLabel').textContent = coverInput.files[0] ? ✓ ${coverInput.files[0].name} : 'Выбрать картинку';
-};
-tracksInput.onchange = () => {
-const c = tracksInput.files.length;
-document.getElementById('tracksLabel').textContent = c ? ✓ Выбрано треков: ${c} : 'Выбрать треки (MP3, M4A, WAV, FLAC)';
-};
-
-document.getElementById('saveAlbumBtn').onclick = async () => {
-const files = Array.from(tracksInput.files);
-if (!files.length) return alert('Выбери хотя бы один аудиофайл!');
-
-const saveBtn = document.getElementById('saveAlbumBtn');
-saveBtn.disabled = true;
-saveBtn.textContent = 'Сохранение в память...';
-
-files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-
-const tracks = files.map((file, i) => ({
-id: ${Date.now()}_${i},
-name: file.name.replace(/.[^/.]+$/, '').replace(/^\d+[\s._-]+/, ''),
-audioBlob: file
-}));
-
-await saveAlbumToDB({
-id: String(Date.now()),
-title: document.getElementById('albumNameInput').value.trim() || 'Без названия',
-artist: document.getElementById('artistNameInput').value.trim() || 'Неизвестный исполнитель',
-coverBlob: coverInput.files[0] || null,
-tracks,
-createdAt: Date.now()
-});
-
-document.getElementById('albumNameInput').value = '';
-document.getElementById('artistNameInput').value = '';
-coverInput.value = '';
-tracksInput.value = '';
-document.getElementById('coverLabel').textContent = 'Выбрать картинку';
-document.getElementById('tracksLabel').textContent = 'Выбрать треки (MP3, M4A, WAV, FLAC)';
-saveBtn.disabled = false;
-saveBtn.textContent = 'Сохранить в медиатеку';
-
-addModal.classList.remove('open');
-await renderLibrary();
+$('saveAlbumBtn').onclick=async()=>{
+const files=Array.from($('tracksInput').files);
+if(!files.length)return alert('Выбери хотя бы один аудиофайл!');
+const b=$('saveAlbumBtn');b.disabled=true;b.textContent='Сохранение...';
+files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
+const tracks=files.map((f,i)=>({id:${Date.now()}_${i},name:f.name.replace(/.[^/.]+$/,'').replace(/^\d+[\s._-]+/,''),audioBlob:f}));
+await saveAlbum({id:String(Date.now()),title:('albumNameInput').value.trim()||'Без названия',artist:('artistNameInput').value.trim()||'Неизвестный исполнитель',coverBlob:$('coverInput').files[0]||null,tracks,createdAt:Date.now()});
+('albumNameInput').value='';('artistNameInput').value='';('coverInput').value='';('tracksInput').value='';
+('coverLabel').textContent='Выбрать картинку';('tracksLabel').textContent='Выбрать треки (MP3, M4A, WAV, FLAC)';
+b.disabled=false;b.textContent='Сохранить в медиатеку';
+$('addModal').classList.remove('open');await renderLib();
 };
 
-function formatTime(sec) {
-if (!isFinite(sec)) return '0:00';
-const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
-return ${m}:${s < 10 ? '0' : ''}${s};
-}
-
-function escapeHtml(str) {
-return str.replace(/[&<>"']/g, (m) => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[m]));
-}
-
-initDB().then(renderLibrary);
+const fmt=s=>!isFinite(s)?'0:00':${Math.floor(s/60)}:${Math.floor(s%60)<10?'0':''}${Math.floor(s%60)};
+const esc=s=>s.replace(/[&<>"']/g,m=>({'&':'&','<':'<','>':'>','"':'"',"'":'''}[m]));
+initDB().then(renderLib);
