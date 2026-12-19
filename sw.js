@@ -1,5 +1,5 @@
-const CACHE_NAME = 'apple-music-pwa-v17';
-const ASSETS = ['./', './index.html?v=17', './style.css?v=17', './app.js?v=17'];
+const CACHE_NAME = 'apple-music-pwa-v18';
+const ASSETS = ['./', './index.html?v=18', './style.css?v=18', './app.js?v=18'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
