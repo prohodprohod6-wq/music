@@ -5,7 +5,7 @@ if ('serviceWorker' in navigator) {
     refreshing = true;
     window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=21').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=22').catch(() => {});
 }
 
 const DEF_COV =
@@ -28,6 +28,8 @@ const SVG_DOWN_BADGE =
 
 let db = null;
 let albums = [];
+let artistsMap = new Map();
+let editingArtistName = null;
 let curAlb = null;
 let queue = [];
 let qIdx = -1;
@@ -77,11 +79,26 @@ async function normalizeAudioFile(file) {
   });
 }
 
+function setThemeColorMeta(hexOrRgb) {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', hexOrRgb);
+}
+
+function rgbToHex(r, g, b) {
+  return (
+    '#' +
+    [r, g, b]
+      .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
+
 async function applyAlbumBackdropTint(blob) {
   const view = el('albumView');
   if (!blob) {
-    view.style.setProperty('--album-bg', '#28181d');
-    view.style.setProperty('--album-bg-top', '#46262f');
+    view.style.setProperty('--album-bg-top', '#4c2530');
+    view.style.setProperty('--album-bg', '#29151b');
+    setThemeColorMeta('#29151b');
     return;
   }
 
@@ -96,37 +113,57 @@ async function applyAlbumBackdropTint(blob) {
     });
 
     const canvas = document.createElement('canvas');
-    canvas.width = 24;
-    canvas.height = 24;
+    canvas.width = 32;
+    canvas.height = 32;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, 24, 24);
-    const data = ctx.getImageData(0, 0, 24, 24).data;
+    ctx.drawImage(img, 0, 0, 32, 32);
+    const data = ctx.getImageData(0, 0, 32, 32).data;
 
-    let r = 0, g = 0, b = 0, count = 0;
-    for (let i = 0; i < data.length; i += 16) {
-      r += data[i];
-      g += data[i + 1];
-      b += data[i + 2];
-      count++;
+    let bestR = 76, bestG = 38, bestB = 46;
+    let bestScore = -1;
+    let sumR = 0, sumG = 0, sumB = 0, n = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+      if (a < 128) continue;
+      sumR += r; sumG += g; sumB += b; n++;
+
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const sat = max === 0 ? 0 : (max - min) / max;
+      const lum = (r + g + b) / 3;
+      if (lum > 32 && lum < 235) {
+        const score = sat * 1.6 + (1 - Math.abs(lum - 115) / 140);
+        if (score > bestScore) {
+          bestScore = score;
+          bestR = r; bestG = g; bestB = b;
+        }
+      }
     }
-    if (count) {
-      const avgR = r / count;
-      const avgG = g / count;
-      const avgB = b / count;
-      const topR = Math.max(46, Math.round(avgR * 0.62));
-      const topG = Math.max(32, Math.round(avgG * 0.56));
-      const topB = Math.max(36, Math.round(avgB * 0.58));
 
-      const baseR = Math.max(28, Math.round(avgR * 0.34));
-      const baseG = Math.max(20, Math.round(avgG * 0.30));
-      const baseB = Math.max(23, Math.round(avgB * 0.32));
+    const baseR = n ? sumR / n : 80;
+    const baseG = n ? sumG / n : 60;
+    const baseB = n ? sumB / n : 55;
 
-      view.style.setProperty('--album-bg-top', `rgb(${topR}, ${topG}, ${topB})`);
-      view.style.setProperty('--album-bg', `rgb(${baseR}, ${baseG}, ${baseB})`);
-    }
+    const mixR = bestR * 0.68 + baseR * 0.32;
+    const mixG = bestG * 0.68 + baseG * 0.32;
+    const mixB = bestB * 0.68 + baseB * 0.32;
+
+    const topR = Math.max(42, Math.min(130, Math.round(mixR * 0.62)));
+    const topG = Math.max(30, Math.min(110, Math.round(mixG * 0.58)));
+    const topB = Math.max(32, Math.min(115, Math.round(mixB * 0.58)));
+
+    const bgR = Math.max(24, Math.min(82, Math.round(mixR * 0.36)));
+    const bgG = Math.max(18, Math.min(72, Math.round(mixG * 0.34)));
+    const bgB = Math.max(20, Math.min(76, Math.round(mixB * 0.34)));
+
+    view.style.setProperty('--album-bg-top', `rgb(${topR}, ${topG}, ${topB})`);
+    view.style.setProperty('--album-bg', `rgb(${bgR}, ${bgG}, ${bgB})`);
+    setThemeColorMeta(rgbToHex(bgR, bgG, bgB));
   } catch {
-    view.style.setProperty('--album-bg-top', '#46262f');
-    view.style.setProperty('--album-bg', '#28181d');
+    view.style.setProperty('--album-bg-top', '#4c2530');
+    view.style.setProperty('--album-bg', '#29151b');
+    setThemeColorMeta('#29151b');
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -134,11 +171,14 @@ async function applyAlbumBackdropTint(blob) {
 
 function initDB() {
   return new Promise((res, rej) => {
-    const req = indexedDB.open('AppleMusicDB', 1);
+    const req = indexedDB.open('AppleMusicDB', 2);
     req.onupgradeneeded = (e) => {
       const database = e.target.result;
       if (!database.objectStoreNames.contains('albums')) {
         database.createObjectStore('albums', { keyPath: 'id' });
+      }
+      if (!database.objectStoreNames.contains('artists')) {
+        database.createObjectStore('artists', { keyPath: 'name' });
       }
     };
     req.onsuccess = (e) => {
@@ -154,6 +194,25 @@ const getAlbums = () =>
     const req = db.transaction('albums', 'readonly').objectStore('albums').getAll();
     req.onsuccess = () => res(req.result.sort((a, b) => b.createdAt - a.createdAt));
     req.onerror = rej;
+  });
+
+const getArtists = () =>
+  new Promise((res, rej) => {
+    const req = db.transaction('artists', 'readonly').objectStore('artists').getAll();
+    req.onsuccess = () => {
+      const map = new Map();
+      req.result.forEach((item) => map.set(item.name, item.photoBlob || null));
+      res(map);
+    };
+    req.onerror = rej;
+  });
+
+const saveArtistPhoto = (name, photoBlob) =>
+  new Promise((res, rej) => {
+    const tx = db.transaction('artists', 'readwrite');
+    tx.objectStore('artists').put({ name, photoBlob });
+    tx.oncomplete = res;
+    tx.onerror = rej;
   });
 
 const saveAlbum = (album) =>
@@ -173,7 +232,7 @@ const delAlbum = (id) =>
   });
 
 async function renderLib() {
-  albums = await getAlbums();
+  [albums, artistsMap] = await Promise.all([getAlbums(), getArtists()]);
   const grid = el('recentGrid');
   grid.innerHTML = '';
   el('emptyState').style.display = albums.length ? 'none' : 'block';
@@ -215,7 +274,14 @@ async function openAlbum(id) {
   renderTracks();
   const view = el('albumView');
   view.scrollTop = 0;
+  document.body.classList.add('album-open');
   view.classList.add('open');
+}
+
+function closeAlbumView() {
+  el('albumView').classList.remove('open');
+  document.body.classList.remove('album-open');
+  setThemeColorMeta('#000000');
 }
 
 function renderTracks() {
@@ -362,9 +428,22 @@ function openSection(section) {
     map.forEach((a, artist) => {
       const row = document.createElement('div');
       row.className = 'artist-row';
-      const url = a.coverBlob ? URL.createObjectURL(a.coverBlob) : DEF_COV;
-      row.innerHTML = `<img class="artist-ava" src="${url}" alt="" /><div>${esc(artist)}</div>`;
+      const customPhoto = artistsMap.get(artist);
+      const photoBlob = customPhoto || a.coverBlob || null;
+      const url = photoBlob ? URL.createObjectURL(photoBlob) : DEF_COV;
+      row.innerHTML = `
+        <img class="artist-ava" src="${url}" alt="" />
+        <div class="artist-name-wrap">${esc(artist)}</div>
+        <button class="artist-photo-btn" type="button">Фото</button>
+      `;
       row.onclick = () => openAlbum(a.id);
+      const photoBtn = row.querySelector('.artist-photo-btn');
+      photoBtn.onclick = (e) => {
+        e.stopPropagation();
+        editingArtistName = artist;
+        el('artistPhotoInput').value = '';
+        el('artistPhotoInput').click();
+      };
       content.appendChild(row);
     });
   } else {
@@ -402,6 +481,15 @@ function openSection(section) {
 
   el('listView').classList.add('open');
 }
+
+el('artistPhotoInput').onchange = async () => {
+  const file = el('artistPhotoInput').files[0];
+  if (!file || !editingArtistName) return;
+  await saveArtistPhoto(editingArtistName, file);
+  artistsMap = await getArtists();
+  editingArtistName = null;
+  openSection('artists');
+};
 
 function moveDraftTrack(fromIdx, toIdx) {
   if (toIdx < 0 || toIdx >= draftFiles.length || fromIdx === toIdx) return;
@@ -486,7 +574,7 @@ el('prevBtn').onclick = prevT;
 el('fullFavBtn').onclick = () => queue[qIdx] && toggleFav(queue[qIdx].id);
 el('miniPlayer').onclick = () => el('fullPlayer').classList.add('open');
 el('closeFullPlayerBtn').onclick = () => el('fullPlayer').classList.remove('open');
-el('closeAlbumViewBtn').onclick = () => el('albumView').classList.remove('open');
+el('closeAlbumViewBtn').onclick = closeAlbumView;
 el('closeListViewBtn').onclick = () => el('listView').classList.remove('open');
 
 el('playAlbumBtn').onclick = () =>
@@ -526,7 +614,7 @@ el('albumCheckBtn').onclick = () => {
 el('albumMoreBtn').onclick = async () => {
   if (curAlb && confirm(`Удалить альбом «${curAlb.title}»?`)) {
     await delAlbum(curAlb.id);
-    el('albumView').classList.remove('open');
+    closeAlbumView();
     await renderLib();
   }
 };
