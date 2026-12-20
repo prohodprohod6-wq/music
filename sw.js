@@ -1,8 +1,12 @@
-const CACHE_NAME = 'apple-music-pwa-v24';
-const ASSETS = ['./', './index.html?v=24', './style.css?v=24', './app.js?v=24'];
+const CACHE_NAME = 'apple-music-pwa-v25';
+const ASSETS = ['./', './index.html?v=25', './style.css?v=25', './app.js?v=25'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
+  e.waitUntil(
+    caches.open(CACHE_NAME).then((c) =>
+      Promise.allSettled(ASSETS.map((url) => c.add(url)))
+    )
+  );
   self.skipWaiting();
 });
 
@@ -17,18 +21,22 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  const isDocOrStyle =
+  if (req.method !== 'GET') return;
+
+  const isCode =
     req.mode === 'navigate' ||
     req.url.includes('.html') ||
     req.url.includes('.css') ||
     req.url.includes('.js');
 
-  if (isDocOrStyle) {
+  if (isCode) {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
           return res;
         })
         .catch(() => caches.match(req))
