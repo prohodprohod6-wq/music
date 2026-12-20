@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Музыка" />
   <meta name="theme-color" content="#000000" />
   <title>Музыка</title>
-  <link rel="stylesheet" href="./style.css?v=22" />
+  <link rel="stylesheet" href="./style.css?v=23" />
 </head>
 <body>
   <div class="header">
@@ -143,6 +143,39 @@
     </div>
   </div>
 
+  <!-- Apple Music Context Menu (Album & Track) -->
+  <div class="am-menu-backdrop" id="amMenuBackdrop">
+    <div class="am-popover" id="amPopover" role="menu">
+      <div class="am-popover-top">
+        <button class="am-top-action" id="amMenuFavBtn" type="button">
+          <span id="amMenuFavIcon"></span>
+          <span>Избранное</span>
+        </button>
+        <button class="am-top-action" id="amMenuShareBtn" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12" /><path d="m17 8-5-5-5 5" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+          </svg>
+          <span>Поделиться</span>
+        </button>
+      </div>
+      <button class="am-menu-row" id="amMenuPlaylistBtn" type="button">
+        <span>Добавить в плейлист</span>
+      </button>
+      <button class="am-menu-row" id="amMenuPlayNextBtn" type="button">
+        <span>Воспроизвести далее</span>
+      </button>
+      <button class="am-menu-row" id="amMenuPlayLaterBtn" type="button">
+        <div>
+          <div>Воспроизвести после</div>
+          <div class="am-menu-sub" id="amMenuAlbumSub"></div>
+        </div>
+      </button>
+      <button class="am-menu-row danger" id="amMenuDeleteBtn" type="button">
+        <span>Удалить из медиатеки</span>
+      </button>
+    </div>
+  </div>
+
   <div class="mini-player" id="miniPlayer">
     <img class="mini-cover" id="miniCover" src="" alt="" />
     <div class="mini-meta">
@@ -172,6 +205,11 @@
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
           </svg>
         </button>
+        <button class="fav-circle" id="fullMoreBtn" aria-label="Меню трека">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+          </svg>
+        </button>
       </div>
       <div class="progress-wrap">
         <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" />
@@ -190,6 +228,37 @@
           </svg>
         </button>
       </div>
+      <div class="player-footer-bar">
+        <button class="footer-icon-btn" id="openQueueBtn" aria-label="Очередь">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="4" cy="6" r="1.5" fill="currentColor" /><line x1="9" y1="6" x2="21" y2="6" />
+            <circle cx="4" cy="12" r="1.5" fill="currentColor" /><line x1="9" y1="12" x2="21" y2="12" />
+            <circle cx="4" cy="18" r="1.5" fill="currentColor" /><line x1="9" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Queue Sheet -->
+    <div class="queue-sheet" id="queueSheet">
+      <div class="queue-head">
+        <div>
+          <div class="queue-track-title" id="queueCurrentTitle">Трек</div>
+          <div class="queue-track-artist" id="queueCurrentArtist">Исполнитель</div>
+        </div>
+        <button class="queue-close-btn" id="closeQueueBtn">Готово</button>
+      </div>
+      <div class="queue-modes">
+        <button class="q-mode-btn" id="qShuffleBtn" type="button">Перемешать</button>
+        <button class="q-mode-btn" id="qRepeatBtn" type="button">Повтор</button>
+        <button class="q-mode-btn" id="qInfinityBtn" type="button">∞</button>
+      </div>
+      <div class="queue-section-bar">
+        <span>Очередь</span>
+        <button class="queue-clear-btn" id="clearQueueBtn" type="button">Очистить</button>
+      </div>
+      <div class="queue-list" id="queueList"></div>
+      <button class="queue-add-btn" id="addSongsToQueueBtn" type="button">+ Добавить песни в очередь</button>
     </div>
   </div>
 
@@ -225,7 +294,6 @@
           <input type="file" id="tracksInput" accept="audio/*,.mp3,.m4a,.alac,.wav,.flac,.aiff,.aif,.ogg,.aac,.caf" multiple />
         </div>
       </div>
-
       <div class="draft-tracks-wrap" id="draftTracksWrap" style="display:none">
         <div class="draft-tracks-header">
           <span>Порядок треков</span>
@@ -233,13 +301,12 @@
         </div>
         <div class="draft-tracks-list" id="draftTracksList"></div>
       </div>
-
       <button class="save-btn" id="saveAlbumBtn">Сохранить в медиатеку</button>
     </div>
   </div>
 
   <input type="file" id="artistPhotoInput" accept="image/*,.jpg,.jpeg,.png,.webp,.heic" style="display:none" />
   <audio id="audio"></audio>
-  <script src="./app.js?v=22"></script>
+  <script src="./app.js?v=23"></script>
 </body>
 </html>
