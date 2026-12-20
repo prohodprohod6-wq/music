@@ -5,34 +5,32 @@ if ('serviceWorker' in navigator) {
     refreshing = true;
     window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=22').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=23').catch(() => {});
 }
 
 const DEF_COV =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'%3E%3Crect width='300' height='300' fill='%232c2c2e'/%3E%3Cpath fill='%238e8e93' d='M195 75l-82 18c-5 1-8 5-8 10v81c-5-3-12-4-20-3-14 2-24 14-22 26 2 11 15 18 29 16 12-2 22-11 22-22v-78l72-15v58c-5-3-12-4-20-3-14 2-24 14-22 26 2 11 15 18 29 16 12-2 22-11 22-22V84c0-6-5-10-10-9z'/%3E%3C/svg%3E";
 
-const SVG_PLAY_SM =
-  '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
-const SVG_PAUSE_SM =
-  '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
-const SVG_PLAY_LG =
-  '<svg width="42" height="42" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
-const SVG_PAUSE_LG =
-  '<svg width="42" height="42" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
-const SVG_STAR =
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
-const SVG_STAR_FILL =
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
-const SVG_DOWN_BADGE =
-  '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>';
+const SVG_PLAY_SM = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+const SVG_PAUSE_SM = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+const SVG_PLAY_LG = '<svg width="42" height="42" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+const SVG_PAUSE_LG = '<svg width="42" height="42" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+const SVG_STAR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+const SVG_STAR_FILL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+const SVG_DOWN_BADGE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>';
+const SVG_MORE_DOTS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 
 let db = null;
 let albums = [];
 let artistsMap = new Map();
+let playlists = JSON.parse(localStorage.getItem('amPlaylists') || '[]');
 let editingArtistName = null;
 let curAlb = null;
+let menuTarget = null; // { type: 'album' | 'track', album, track }
 let queue = [];
 let qIdx = -1;
+let repeatMode = 'off'; // off | all | one
+let infinityQueue = false;
 let addMode = 'album';
 let draftFiles = [];
 let dragIdx = null;
@@ -42,55 +40,23 @@ let favIds = new Set(JSON.parse(localStorage.getItem('favTrackIds') || '[]'));
 
 const el = (id) => document.getElementById(id);
 const audio = el('audio');
+const fmt = (s) => (!isFinite(s) ? '0:00' : `${Math.floor(s / 60)}:${Math.floor(s % 60) < 10 ? '0' : ''}${Math.floor(s % 60)}`);
+const esc = (s = '') => String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const cleanTrackName = (filename = '') => filename.replace(/\.[^/.]+$/, '').replace(/^\d+[\s._-]+/, '');
 
-const fmt = (s) =>
-  !isFinite(s)
-    ? '0:00'
-    : `${Math.floor(s / 60)}:${Math.floor(s % 60) < 10 ? '0' : ''}${Math.floor(s % 60)}`;
-
-const esc = (s = '') =>
-  String(s).replace(/[&<>"']/g, (m) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])
-  );
-
-const cleanTrackName = (filename = '') =>
-  filename.replace(/\.[^/.]+$/, '').replace(/^\d+[\s._-]+/, '');
+function setThemeColorMeta(hex) {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', hex);
+}
 
 function guessAudioMime(name = '') {
   const ext = name.split('.').pop()?.toLowerCase() || '';
-  const map = {
-    mp3: 'audio/mpeg',
-    m4a: 'audio/mp4',
-    alac: 'audio/mp4',
-    aac: 'audio/aac',
-    wav: 'audio/wav',
-    flac: 'audio/flac',
-    aiff: 'audio/aiff',
-    aif: 'audio/aiff',
-    ogg: 'audio/ogg',
-    caf: 'audio/x-caf',
-  };
+  const map = { mp3: 'audio/mpeg', m4a: 'audio/mp4', alac: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', aiff: 'audio/aiff', aif: 'audio/aiff', ogg: 'audio/ogg', caf: 'audio/x-caf' };
   return map[ext] || 'audio/*';
 }
 
 async function normalizeAudioFile(file) {
-  return new Blob([await file.arrayBuffer()], {
-    type: file.type || guessAudioMime(file.name),
-  });
-}
-
-function setThemeColorMeta(hexOrRgb) {
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', hexOrRgb);
-}
-
-function rgbToHex(r, g, b) {
-  return (
-    '#' +
-    [r, g, b]
-      .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
-      .join('')
-  );
+  return new Blob([await file.arrayBuffer()], { type: file.type || guessAudioMime(file.name) });
 }
 
 async function applyAlbumBackdropTint(blob) {
@@ -101,65 +67,37 @@ async function applyAlbumBackdropTint(blob) {
     setThemeColorMeta('#29151b');
     return;
   }
-
   const url = URL.createObjectURL(blob);
   try {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    await new Promise((resolve, reject) => {
-      img.onload = resolve;
-      img.onerror = reject;
-      img.src = url;
-    });
-
+    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
     const canvas = document.createElement('canvas');
-    canvas.width = 32;
-    canvas.height = 32;
+    canvas.width = 32; canvas.height = 32;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(img, 0, 0, 32, 32);
     const data = ctx.getImageData(0, 0, 32, 32).data;
-
-    let bestR = 76, bestG = 38, bestB = 46;
-    let bestScore = -1;
-    let sumR = 0, sumG = 0, sumB = 0, n = 0;
-
+    let best = [76, 38, 46], bestScore = -1, sumR = 0, sumG = 0, sumB = 0, n = 0;
     for (let i = 0; i < data.length; i += 4) {
       const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
       if (a < 128) continue;
       sumR += r; sumG += g; sumB += b; n++;
-
-      const max = Math.max(r, g, b);
-      const min = Math.min(r, g, b);
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
       const sat = max === 0 ? 0 : (max - min) / max;
       const lum = (r + g + b) / 3;
       if (lum > 32 && lum < 235) {
         const score = sat * 1.6 + (1 - Math.abs(lum - 115) / 140);
-        if (score > bestScore) {
-          bestScore = score;
-          bestR = r; bestG = g; bestB = b;
-        }
+        if (score > bestScore) { bestScore = score; best = [r, g, b]; }
       }
     }
-
-    const baseR = n ? sumR / n : 80;
-    const baseG = n ? sumG / n : 60;
-    const baseB = n ? sumB / n : 55;
-
-    const mixR = bestR * 0.68 + baseR * 0.32;
-    const mixG = bestG * 0.68 + baseG * 0.32;
-    const mixB = bestB * 0.68 + baseB * 0.32;
-
-    const topR = Math.max(42, Math.min(130, Math.round(mixR * 0.62)));
-    const topG = Math.max(30, Math.min(110, Math.round(mixG * 0.58)));
-    const topB = Math.max(32, Math.min(115, Math.round(mixB * 0.58)));
-
-    const bgR = Math.max(24, Math.min(82, Math.round(mixR * 0.36)));
-    const bgG = Math.max(18, Math.min(72, Math.round(mixG * 0.34)));
-    const bgB = Math.max(20, Math.min(76, Math.round(mixB * 0.34)));
-
-    view.style.setProperty('--album-bg-top', `rgb(${topR}, ${topG}, ${topB})`);
-    view.style.setProperty('--album-bg', `rgb(${bgR}, ${bgG}, ${bgB})`);
-    setThemeColorMeta(rgbToHex(bgR, bgG, bgB));
+    const mixR = best[0] * 0.68 + (n ? sumR / n : 80) * 0.32;
+    const mixG = best[1] * 0.68 + (n ? sumG / n : 60) * 0.32;
+    const mixB = best[2] * 0.68 + (n ? sumB / n : 55) * 0.32;
+    const top = [Math.max(42, Math.min(130, Math.round(mixR * 0.62))), Math.max(30, Math.min(110, Math.round(mixG * 0.58))), Math.max(32, Math.min(115, Math.round(mixB * 0.58)))];
+    const bg = [Math.max(24, Math.min(82, Math.round(mixR * 0.36))), Math.max(18, Math.min(72, Math.round(mixG * 0.34))), Math.max(20, Math.min(76, Math.round(mixB * 0.34)))];
+    view.style.setProperty('--album-bg-top', `rgb(${top.join(',')})`);
+    view.style.setProperty('--album-bg', `rgb(${bg.join(',')})`);
+    setThemeColorMeta(`#${bg.map((v) => v.toString(16).padStart(2, '0')).join('')}`);
   } catch {
     view.style.setProperty('--album-bg-top', '#4c2530');
     view.style.setProperty('--album-bg', '#29151b');
@@ -173,79 +111,59 @@ function initDB() {
   return new Promise((res, rej) => {
     const req = indexedDB.open('AppleMusicDB', 2);
     req.onupgradeneeded = (e) => {
-      const database = e.target.result;
-      if (!database.objectStoreNames.contains('albums')) {
-        database.createObjectStore('albums', { keyPath: 'id' });
-      }
-      if (!database.objectStoreNames.contains('artists')) {
-        database.createObjectStore('artists', { keyPath: 'name' });
-      }
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('albums')) d.createObjectStore('albums', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('artists')) d.createObjectStore('artists', { keyPath: 'name' });
     };
-    req.onsuccess = (e) => {
-      db = e.target.result;
-      res(db);
-    };
+    req.onsuccess = (e) => { db = e.target.result; res(db); };
     req.onerror = rej;
   });
 }
 
-const getAlbums = () =>
-  new Promise((res, rej) => {
-    const req = db.transaction('albums', 'readonly').objectStore('albums').getAll();
-    req.onsuccess = () => res(req.result.sort((a, b) => b.createdAt - a.createdAt));
-    req.onerror = rej;
-  });
+const getAlbums = () => new Promise((res, rej) => {
+  const req = db.transaction('albums', 'readonly').objectStore('albums').getAll();
+  req.onsuccess = () => res(req.result.sort((a, b) => b.createdAt - a.createdAt));
+  req.onerror = rej;
+});
 
-const getArtists = () =>
-  new Promise((res, rej) => {
-    const req = db.transaction('artists', 'readonly').objectStore('artists').getAll();
-    req.onsuccess = () => {
-      const map = new Map();
-      req.result.forEach((item) => map.set(item.name, item.photoBlob || null));
-      res(map);
-    };
-    req.onerror = rej;
-  });
+const getArtists = () => new Promise((res, rej) => {
+  const req = db.transaction('artists', 'readonly').objectStore('artists').getAll();
+  req.onsuccess = () => {
+    const map = new Map();
+    req.result.forEach((x) => map.set(x.name, x.photoBlob || null));
+    res(map);
+  };
+  req.onerror = rej;
+});
 
-const saveArtistPhoto = (name, photoBlob) =>
-  new Promise((res, rej) => {
-    const tx = db.transaction('artists', 'readwrite');
-    tx.objectStore('artists').put({ name, photoBlob });
-    tx.oncomplete = res;
-    tx.onerror = rej;
-  });
+const saveArtistPhoto = (name, photoBlob) => new Promise((res, rej) => {
+  const tx = db.transaction('artists', 'readwrite');
+  tx.objectStore('artists').put({ name, photoBlob });
+  tx.oncomplete = res; tx.onerror = rej;
+});
 
-const saveAlbum = (album) =>
-  new Promise((res, rej) => {
-    const tx = db.transaction('albums', 'readwrite');
-    tx.objectStore('albums').put(album);
-    tx.oncomplete = res;
-    tx.onerror = rej;
-  });
+const saveAlbum = (album) => new Promise((res, rej) => {
+  const tx = db.transaction('albums', 'readwrite');
+  tx.objectStore('albums').put(album);
+  tx.oncomplete = res; tx.onerror = rej;
+});
 
-const delAlbum = (id) =>
-  new Promise((res, rej) => {
-    const tx = db.transaction('albums', 'readwrite');
-    tx.objectStore('albums').delete(id);
-    tx.oncomplete = res;
-    tx.onerror = rej;
-  });
+const delAlbum = (id) => new Promise((res, rej) => {
+  const tx = db.transaction('albums', 'readwrite');
+  tx.objectStore('albums').delete(id);
+  tx.oncomplete = res; tx.onerror = rej;
+});
 
 async function renderLib() {
   [albums, artistsMap] = await Promise.all([getAlbums(), getArtists()]);
   const grid = el('recentGrid');
   grid.innerHTML = '';
   el('emptyState').style.display = albums.length ? 'none' : 'block';
-
   albums.forEach((a) => {
     const url = a.coverBlob ? URL.createObjectURL(a.coverBlob) : DEF_COV;
     const card = document.createElement('div');
     card.className = 'album-card';
-    card.innerHTML = `
-      <div class="album-cover-wrap"><img src="${url}" alt="" /></div>
-      <div class="album-title">${esc(a.title)}</div>
-      <div class="album-artist">${esc(a.artist)}</div>
-    `;
+    card.innerHTML = `<div class="album-cover-wrap"><img src="${url}" alt="" /></div><div class="album-title">${esc(a.title)}</div><div class="album-artist">${esc(a.artist)}</div>`;
     card.onclick = () => openAlbum(a.id);
     grid.appendChild(card);
   });
@@ -254,83 +172,131 @@ async function renderLib() {
 async function openAlbum(id) {
   curAlb = albums.find((a) => a.id === id);
   if (!curAlb) return;
-  const coverUrl = curAlb.coverBlob ? URL.createObjectURL(curAlb.coverBlob) : DEF_COV;
-  el('heroCover').src = coverUrl;
+  el('heroCover').src = curAlb.coverBlob ? URL.createObjectURL(curAlb.coverBlob) : DEF_COV;
   el('heroTitle').textContent = curAlb.title;
   el('heroArtist').textContent = curAlb.artist;
-  el('heroMeta').textContent = curAlb.isSingle
-    ? `Сингл · ${curAlb.tracks.length} трек`
-    : `Альбом · ${curAlb.tracks.length} треков`;
-
-  const releaseDate = (curAlb.releaseDate || '').trim();
-  el('albumFooterMeta').innerHTML = `
-    <div class="album-footer-badge">Lossless · Локальная медиатека</div>
-    ${releaseDate ? `<div>${esc(releaseDate)}</div>` : ''}
-    <div>${curAlb.tracks.length} треков</div>
-    <div>℗ ${esc(curAlb.artist)}</div>
-  `;
-
+  el('heroMeta').textContent = curAlb.isSingle ? `Сингл · ${curAlb.tracks.length} трек` : `Альбом · ${curAlb.tracks.length} треков`;
+  const d = (curAlb.releaseDate || '').trim();
+  el('albumFooterMeta').innerHTML = `<div class="album-footer-badge">Lossless · Локальная медиатека</div>${d ? `<div>${esc(d)}</div>` : ''}<div>${curAlb.tracks.length} треков</div><div>℗ ${esc(curAlb.artist)}</div>`;
   await applyAlbumBackdropTint(curAlb.coverBlob || null);
   renderTracks();
   const view = el('albumView');
   view.scrollTop = 0;
-  document.body.classList.add('album-open');
+  document.documentElement.classList.add('album-open');
   view.classList.add('open');
 }
 
 function closeAlbumView() {
   el('albumView').classList.remove('open');
-  document.body.classList.remove('album-open');
+  document.documentElement.classList.remove('album-open');
   setThemeColorMeta('#000000');
 }
+
+function openAmMenu(target) {
+  menuTarget = target;
+  const isTrack = target.type === 'track';
+  const favKey = isTrack ? target.track.id : `alb_${target.album.id}`;
+  const isFav = favIds.has(favKey);
+  el('amMenuFavIcon').innerHTML = isFav ? SVG_STAR_FILL : SVG_STAR;
+  el('amMenuAlbumSub').textContent = target.album.title;
+  el('amMenuDeleteBtn').style.display = isTrack ? 'none' : 'block';
+  el('amMenuBackdrop').classList.add('open');
+}
+
+function closeAmMenu() {
+  el('amMenuBackdrop').classList.remove('open');
+  menuTarget = null;
+}
+
+el('amMenuBackdrop').onclick = (e) => { if (e.target === el('amMenuBackdrop')) closeAmMenu(); };
+
+el('amMenuFavBtn').onclick = () => {
+  if (!menuTarget) return;
+  const key = menuTarget.type === 'track' ? menuTarget.track.id : `alb_${menuTarget.album.id}`;
+  if (favIds.has(key)) favIds.delete(key); else favIds.add(key);
+  localStorage.setItem('favTrackIds', JSON.stringify([...favIds]));
+  if (curAlb) renderTracks();
+  syncFavUI();
+  closeAmMenu();
+};
+
+el('amMenuShareBtn').onclick = async () => {
+  if (!menuTarget) return;
+  const text = menuTarget.type === 'track' ? `${menuTarget.track.name} — ${menuTarget.album.artist}` : `${menuTarget.album.title} — ${menuTarget.album.artist}`;
+  if (navigator.share) await navigator.share({ title: text, text }).catch(() => {});
+  else alert(text);
+  closeAmMenu();
+};
+
+el('amMenuPlaylistBtn').onclick = () => {
+  if (!menuTarget) return;
+  const name = prompt('Название плейлиста:', playlists[0]?.name || 'Мой плейлист');
+  if (!name) return;
+  let pl = playlists.find((p) => p.name === name);
+  if (!pl) { pl = { name, trackIds: [] }; playlists.push(pl); }
+  const ids = menuTarget.type === 'track' ? [menuTarget.track.id] : menuTarget.album.tracks.map((t) => t.id);
+  pl.trackIds = [...new Set([...pl.trackIds, ...ids])];
+  localStorage.setItem('amPlaylists', JSON.stringify(playlists));
+  closeAmMenu();
+};
+
+function targetTracks() {
+  if (!menuTarget) return [];
+  if (menuTarget.type === 'track') {
+    return [{ ...menuTarget.track, albumTitle: menuTarget.album.title, artist: menuTarget.album.artist, coverBlob: menuTarget.album.coverBlob }];
+  }
+  return menuTarget.album.tracks.map((t) => ({ ...t, albumTitle: menuTarget.album.title, artist: menuTarget.album.artist, coverBlob: menuTarget.album.coverBlob }));
+}
+
+el('amMenuPlayNextBtn').onclick = () => {
+  const items = targetTracks();
+  if (!items.length) return;
+  if (!queue.length) playList(items, 0, false);
+  else { queue.splice(qIdx + 1, 0, ...items); renderQueue(); }
+  closeAmMenu();
+};
+
+el('amMenuPlayLaterBtn').onclick = () => {
+  const items = targetTracks();
+  if (!items.length) return;
+  if (!queue.length) playList(items, 0, false);
+  else { queue.push(...items); renderQueue(); }
+  closeAmMenu();
+};
+
+el('amMenuDeleteBtn').onclick = async () => {
+  if (!menuTarget || menuTarget.type !== 'album') return;
+  if (confirm(`Удалить альбом «${menuTarget.album.title}»?`)) {
+    await delAlbum(menuTarget.album.id);
+    closeAmMenu();
+    closeAlbumView();
+    await renderLib();
+  }
+};
 
 function renderTracks() {
   const list = el('trackList');
   list.innerHTML = '';
   if (!curAlb) return;
-
   curAlb.tracks.forEach((t, i) => {
     const isPlaying = queue[qIdx] && queue[qIdx].id === t.id;
-    const isFav = favIds.has(t.id);
     const row = document.createElement('div');
     row.className = `track-item${isPlaying ? ' playing' : ''}`;
     row.innerHTML = `
       <div class="track-num">${i + 1}</div>
-      <div class="track-info">
-        <div class="track-name">${esc(t.name)}</div>
-      </div>
-      <span class="track-badge" title="Сохранено локально">${SVG_DOWN_BADGE}</span>
-      <button class="icon-sm${isFav ? ' fav' : ''}" type="button" aria-label="Избранное">${isFav ? SVG_STAR_FILL : SVG_STAR}</button>
+      <div class="track-info"><div class="track-name">${esc(t.name)}</div></div>
+      <span class="track-badge">${SVG_DOWN_BADGE}</span>
+      <button class="icon-sm" type="button" aria-label="Меню трека">${SVG_MORE_DOTS}</button>
     `;
-
-    row.onclick = () =>
-      playList(
-        curAlb.tracks.map((x) => ({
-          ...x,
-          albumTitle: curAlb.title,
-          artist: curAlb.artist,
-          coverBlob: curAlb.coverBlob,
-        })),
-        i,
-        false
-      );
-
-    const favBtn = row.querySelector('.icon-sm');
-    favBtn.onclick = (e) => {
-      e.stopPropagation();
-      toggleFav(t.id);
-    };
-
+    row.onclick = () => playList(curAlb.tracks.map((x) => ({ ...x, albumTitle: curAlb.title, artist: curAlb.artist, coverBlob: curAlb.coverBlob })), i, false);
+    row.querySelector('.icon-sm').onclick = (e) => { e.stopPropagation(); openAmMenu({ type: 'track', album: curAlb, track: t }); };
     list.appendChild(row);
   });
 }
 
 function playList(items, startIdx = 0, shuffle = false) {
   queue = items.slice();
-  if (shuffle) {
-    queue.sort(() => Math.random() - 0.5);
-    startIdx = 0;
-  }
+  if (shuffle) { queue.sort(() => Math.random() - 0.5); startIdx = 0; }
   playAt(startIdx);
 }
 
@@ -338,56 +304,30 @@ function playAt(idx) {
   if (idx < 0 || idx >= queue.length) return;
   qIdx = idx;
   const t = queue[qIdx];
-
   if (audUrl) URL.revokeObjectURL(audUrl);
   if (covUrl) URL.revokeObjectURL(covUrl);
-
   audUrl = URL.createObjectURL(t.audioBlob);
   covUrl = t.coverBlob ? URL.createObjectURL(t.coverBlob) : DEF_COV;
-
   audio.src = audUrl;
   audio.play().catch(() => {});
-
   el('miniPlayer').classList.add('visible');
   el('miniCover').src = covUrl;
   el('miniTitle').textContent = t.name;
   el('miniArtist').textContent = `${t.artist} — ${t.albumTitle}`;
-
   el('fullCover').src = covUrl;
   el('playerBg').style.backgroundImage = `url("${covUrl}")`;
   el('fullTrackTitle').textContent = t.name;
   el('fullArtistName').textContent = `${t.artist} — ${t.albumTitle}`;
-
   syncFavUI();
   updUI(true);
   if (curAlb) renderTracks();
-
-  if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: t.name,
-      artist: t.artist,
-      album: t.albumTitle,
-      artwork: [{ src: covUrl, sizes: '512x512', type: 'image/png' }],
-    });
-    navigator.mediaSession.setActionHandler('play', () => audio.play());
-    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-    navigator.mediaSession.setActionHandler('previoustrack', prevT);
-    navigator.mediaSession.setActionHandler('nexttrack', nextT);
-  }
+  renderQueue();
 }
 
 function updUI(playing) {
   el('miniPlayBtn').innerHTML = playing ? SVG_PAUSE_SM : SVG_PLAY_SM;
   el('playPauseBtn').innerHTML = playing ? SVG_PAUSE_LG : SVG_PLAY_LG;
   el('fullCoverWrap').classList.toggle('paused', !playing);
-}
-
-function toggleFav(trackId) {
-  if (favIds.has(trackId)) favIds.delete(trackId);
-  else favIds.add(trackId);
-  localStorage.setItem('favTrackIds', JSON.stringify([...favIds]));
-  syncFavUI();
-  if (curAlb) renderTracks();
 }
 
 function syncFavUI() {
@@ -397,23 +337,50 @@ function syncFavUI() {
   el('fullFavBtn').innerHTML = active ? SVG_STAR_FILL : SVG_STAR;
 }
 
+function renderQueue() {
+  const cur = queue[qIdx];
+  el('queueCurrentTitle').textContent = cur ? cur.name : 'Очередь пуста';
+  el('queueCurrentArtist').textContent = cur ? `${cur.artist} — ${cur.albumTitle}` : '';
+  el('qRepeatBtn').classList.toggle('active', repeatMode !== 'off');
+  el('qRepeatBtn').textContent = repeatMode === 'one' ? 'Повтор 1' : 'Повтор';
+  el('qInfinityBtn').classList.toggle('active', infinityQueue);
+  const list = el('queueList');
+  list.innerHTML = '';
+  queue.forEach((t, i) => {
+    const row = document.createElement('div');
+    row.className = `queue-row${i === qIdx ? ' active' : ''}`;
+    row.innerHTML = `<div class="track-num">${i + 1}</div><div class="track-info"><div class="track-name">${esc(t.name)}</div><div class="track-sub">${esc(t.artist)}</div></div>`;
+    row.onclick = () => playAt(i);
+    list.appendChild(row);
+  });
+}
+
 function openSection(section) {
   const content = el('listViewContent');
   content.innerHTML = '';
-
-  if (section === 'albums' || section === 'playlists') {
-    el('listViewTitle').textContent = section === 'albums' ? 'Альбомы' : 'Плейлисты';
+  if (section === 'playlists') {
+    el('listViewTitle').textContent = 'Плейлисты';
+    if (!playlists.length) content.innerHTML = '<div class="empty-txt">Плейлистов пока нет</div>';
+    playlists.forEach((pl) => {
+      const row = document.createElement('div');
+      row.className = 'artist-row';
+      row.innerHTML = `<div class="artist-name-wrap">${esc(pl.name)} · ${pl.trackIds.length} треков</div>`;
+      row.onclick = () => {
+        const items = [];
+        albums.forEach((a) => a.tracks.forEach((t) => { if (pl.trackIds.includes(t.id)) items.push({ ...t, albumTitle: a.title, artist: a.artist, coverBlob: a.coverBlob }); }));
+        if (items.length) playList(items, 0, false);
+      };
+      content.appendChild(row);
+    });
+  } else if (section === 'albums') {
+    el('listViewTitle').textContent = 'Альбомы';
     const grid = document.createElement('div');
     grid.className = 'albums-grid';
     albums.forEach((a) => {
       const url = a.coverBlob ? URL.createObjectURL(a.coverBlob) : DEF_COV;
       const card = document.createElement('div');
       card.className = 'album-card';
-      card.innerHTML = `
-        <div class="album-cover-wrap"><img src="${url}" alt="" /></div>
-        <div class="album-title">${esc(a.title)}</div>
-        <div class="album-artist">${esc(a.artist)}</div>
-      `;
+      card.innerHTML = `<div class="album-cover-wrap"><img src="${url}" alt="" /></div><div class="album-title">${esc(a.title)}</div><div class="album-artist">${esc(a.artist)}</div>`;
       card.onclick = () => openAlbum(a.id);
       grid.appendChild(card);
     });
@@ -421,64 +388,38 @@ function openSection(section) {
   } else if (section === 'artists') {
     el('listViewTitle').textContent = 'Артисты';
     const map = new Map();
-    albums.forEach((a) => {
-      if (!map.has(a.artist)) map.set(a.artist, a);
-    });
+    albums.forEach((a) => { if (!map.has(a.artist)) map.set(a.artist, a); });
     if (!map.size) content.innerHTML = '<div class="empty-txt">Артистов пока нет</div>';
     map.forEach((a, artist) => {
+      const photo = artistsMap.get(artist) || a.coverBlob || null;
+      const url = photo ? URL.createObjectURL(photo) : DEF_COV;
       const row = document.createElement('div');
       row.className = 'artist-row';
-      const customPhoto = artistsMap.get(artist);
-      const photoBlob = customPhoto || a.coverBlob || null;
-      const url = photoBlob ? URL.createObjectURL(photoBlob) : DEF_COV;
-      row.innerHTML = `
-        <img class="artist-ava" src="${url}" alt="" />
-        <div class="artist-name-wrap">${esc(artist)}</div>
-        <button class="artist-photo-btn" type="button">Фото</button>
-      `;
+      row.innerHTML = `<img class="artist-ava" src="${url}" alt="" /><div class="artist-name-wrap">${esc(artist)}</div><button class="artist-photo-btn" type="button">Фото</button>`;
       row.onclick = () => openAlbum(a.id);
-      const photoBtn = row.querySelector('.artist-photo-btn');
-      photoBtn.onclick = (e) => {
-        e.stopPropagation();
-        editingArtistName = artist;
-        el('artistPhotoInput').value = '';
-        el('artistPhotoInput').click();
-      };
+      row.querySelector('.artist-photo-btn').onclick = (e) => { e.stopPropagation(); editingArtistName = artist; el('artistPhotoInput').value = ''; el('artistPhotoInput').click(); };
       content.appendChild(row);
     });
   } else {
     el('listViewTitle').textContent = section === 'favs' ? 'Избранное' : 'Песни';
-    const allTracks = [];
-    albums.forEach((a) =>
-      a.tracks.forEach((t) =>
-        allTracks.push({ ...t, albumTitle: a.title, artist: a.artist, coverBlob: a.coverBlob })
-      )
-    );
-    const items = section === 'favs' ? allTracks.filter((t) => favIds.has(t.id)) : allTracks;
-    if (!items.length) {
-      content.innerHTML = '<div class="empty-txt">Здесь пока пусто</div>';
-    } else {
+    const all = [];
+    albums.forEach((a) => a.tracks.forEach((t) => all.push({ ...t, albumTitle: a.title, artist: a.artist, coverBlob: a.coverBlob })));
+    const items = section === 'favs' ? all.filter((t) => favIds.has(t.id)) : all;
+    if (!items.length) content.innerHTML = '<div class="empty-txt">Здесь пока пусто</div>';
+    else {
       const wrap = document.createElement('div');
       wrap.className = 'track-list';
       items.forEach((t, i) => {
         const url = t.coverBlob ? URL.createObjectURL(t.coverBlob) : DEF_COV;
         const row = document.createElement('div');
         row.className = 'track-item';
-        row.innerHTML = `
-          <div class="track-num">${i + 1}</div>
-          <img class="track-thumb" src="${url}" alt="" />
-          <div class="track-info">
-            <div class="track-name">${esc(t.name)}</div>
-            <div class="track-sub">${esc(t.artist)} · ${esc(t.albumTitle)}</div>
-          </div>
-        `;
+        row.innerHTML = `<div class="track-num">${i + 1}</div><img class="track-thumb" src="${url}" alt="" /><div class="track-info"><div class="track-name">${esc(t.name)}</div><div class="track-sub">${esc(t.artist)} · ${esc(t.albumTitle)}</div></div>`;
         row.onclick = () => playList(items, i, false);
         wrap.appendChild(row);
       });
       content.appendChild(wrap);
     }
   }
-
   el('listView').classList.add('open');
 }
 
@@ -499,52 +440,34 @@ function moveDraftTrack(fromIdx, toIdx) {
 }
 
 function renderDraftTracks() {
-  const wrap = el('draftTracksWrap');
-  const list = el('draftTracksList');
-  if (!draftFiles.length) {
-    wrap.style.display = 'none';
-    list.innerHTML = '';
-    return;
-  }
-
-  wrap.style.display = 'block';
-  list.innerHTML = '';
-
+  const wrap = el('draftTracksWrap'), list = el('draftTracksList');
+  if (!draftFiles.length) { wrap.style.display = 'none'; list.innerHTML = ''; return; }
+  wrap.style.display = 'block'; list.innerHTML = '';
   draftFiles.forEach((file, idx) => {
     const row = document.createElement('div');
     row.className = 'draft-track-row';
     row.draggable = true;
-    row.innerHTML = `
-      <span class="draft-num">${idx + 1}</span>
-      <span class="draft-name">${esc(cleanTrackName(file.name))}</span>
-      <button class="draft-move-btn" type="button" aria-label="Вверх">↑</button>
-      <button class="draft-move-btn" type="button" aria-label="Вниз">↓</button>
-    `;
-
-    row.addEventListener('dragstart', () => {
-      dragIdx = idx;
-      row.classList.add('dragging');
-    });
-    row.addEventListener('dragend', () => {
-      dragIdx = null;
-      row.classList.remove('dragging');
-    });
+    row.innerHTML = `<span class="draft-num">${idx + 1}</span><span class="draft-name">${esc(cleanTrackName(file.name))}</span><button class="draft-move-btn" type="button">↑</button><button class="draft-move-btn" type="button">↓</button>`;
+    row.addEventListener('dragstart', () => { dragIdx = idx; });
     row.addEventListener('dragover', (e) => e.preventDefault());
-    row.addEventListener('drop', (e) => {
-      e.preventDefault();
-      if (dragIdx !== null && dragIdx !== idx) moveDraftTrack(dragIdx, idx);
-    });
-
-    const [upBtn, downBtn] = row.querySelectorAll('.draft-move-btn');
-    upBtn.onclick = () => moveDraftTrack(idx, idx - 1);
-    downBtn.onclick = () => moveDraftTrack(idx, idx + 1);
-
+    row.addEventListener('drop', (e) => { e.preventDefault(); if (dragIdx !== null && dragIdx !== idx) moveDraftTrack(dragIdx, idx); });
+    const [up, down] = row.querySelectorAll('.draft-move-btn');
+    up.onclick = () => moveDraftTrack(idx, idx - 1);
+    down.onclick = () => moveDraftTrack(idx, idx + 1);
     list.appendChild(row);
   });
 }
 
 const toggle = () => audio.src && (audio.paused ? audio.play() : audio.pause());
-const nextT = () => qIdx + 1 < queue.length && playAt(qIdx + 1);
+const nextT = () => {
+  if (repeatMode === 'one') return playAt(qIdx);
+  if (qIdx + 1 < queue.length) return playAt(qIdx + 1);
+  if (repeatMode === 'all' && queue.length) return playAt(0);
+  if (infinityQueue && albums.length) {
+    const all = albums.flatMap((a) => a.tracks.map((t) => ({ ...t, albumTitle: a.title, artist: a.artist, coverBlob: a.coverBlob })));
+    if (all.length) { queue.push(all[Math.floor(Math.random() * all.length)]); playAt(queue.length - 1); }
+  }
+};
 const prevT = () => (audio.currentTime > 3 ? (audio.currentTime = 0) : qIdx > 0 && playAt(qIdx - 1));
 
 audio.onplay = () => updUI(true);
@@ -556,73 +479,51 @@ audio.ontimeupdate = () => {
   el('currentTime').textContent = fmt(audio.currentTime);
   el('remainingTime').textContent = '-' + fmt(audio.duration - audio.currentTime);
 };
-el('seekBar').oninput = (e) => {
-  if (audio.duration) audio.currentTime = (e.target.value / 100) * audio.duration;
-};
+el('seekBar').oninput = (e) => { if (audio.duration) audio.currentTime = (e.target.value / 100) * audio.duration; };
 
-el('miniPlayBtn').onclick = (e) => {
-  e.stopPropagation();
-  toggle();
-};
-el('miniNextBtn').onclick = (e) => {
-  e.stopPropagation();
-  nextT();
-};
+el('miniPlayBtn').onclick = (e) => { e.stopPropagation(); toggle(); };
+el('miniNextBtn').onclick = (e) => { e.stopPropagation(); nextT(); };
 el('playPauseBtn').onclick = toggle;
 el('nextBtn').onclick = nextT;
 el('prevBtn').onclick = prevT;
-el('fullFavBtn').onclick = () => queue[qIdx] && toggleFav(queue[qIdx].id);
+el('fullFavBtn').onclick = () => {
+  const cur = queue[qIdx];
+  if (!cur) return;
+  if (favIds.has(cur.id)) favIds.delete(cur.id); else favIds.add(cur.id);
+  localStorage.setItem('favTrackIds', JSON.stringify([...favIds]));
+  syncFavUI();
+  if (curAlb) renderTracks();
+};
+el('fullMoreBtn').onclick = () => {
+  const cur = queue[qIdx];
+  if (!cur) return;
+  const alb = albums.find((a) => a.tracks.some((t) => t.id === cur.id)) || { id: 'q', title: cur.albumTitle, artist: cur.artist, tracks: [cur] };
+  openAmMenu({ type: 'track', album: alb, track: cur });
+};
+el('openQueueBtn').onclick = () => { renderQueue(); el('queueSheet').classList.add('open'); };
+el('closeQueueBtn').onclick = () => el('queueSheet').classList.remove('open');
+el('qShuffleBtn').onclick = () => { if (queue.length > 1) { const cur = queue[qIdx]; queue.sort(() => Math.random() - 0.5); qIdx = Math.max(0, queue.indexOf(cur)); renderQueue(); } };
+el('qRepeatBtn').onclick = () => { repeatMode = repeatMode === 'off' ? 'all' : repeatMode === 'all' ? 'one' : 'off'; renderQueue(); };
+el('qInfinityBtn').onclick = () => { infinityQueue = !infinityQueue; renderQueue(); };
+el('clearQueueBtn').onclick = () => { const cur = queue[qIdx]; queue = cur ? [cur] : []; qIdx = cur ? 0 : -1; renderQueue(); };
+el('addSongsToQueueBtn').onclick = () => {
+  const all = albums.flatMap((a) => a.tracks.map((t) => ({ ...t, albumTitle: a.title, artist: a.artist, coverBlob: a.coverBlob })));
+  if (!all.length) return;
+  queue.push(all[Math.floor(Math.random() * all.length)]);
+  renderQueue();
+};
+
 el('miniPlayer').onclick = () => el('fullPlayer').classList.add('open');
-el('closeFullPlayerBtn').onclick = () => el('fullPlayer').classList.remove('open');
+el('closeFullPlayerBtn').onclick = () => { el('queueSheet').classList.remove('open'); el('fullPlayer').classList.remove('open'); };
 el('closeAlbumViewBtn').onclick = closeAlbumView;
 el('closeListViewBtn').onclick = () => el('listView').classList.remove('open');
 
-el('playAlbumBtn').onclick = () =>
-  curAlb &&
-  curAlb.tracks.length &&
-  playList(
-    curAlb.tracks.map((x) => ({
-      ...x,
-      albumTitle: curAlb.title,
-      artist: curAlb.artist,
-      coverBlob: curAlb.coverBlob,
-    })),
-    0,
-    false
-  );
+el('playAlbumBtn').onclick = () => curAlb && curAlb.tracks.length && playList(curAlb.tracks.map((x) => ({ ...x, albumTitle: curAlb.title, artist: curAlb.artist, coverBlob: curAlb.coverBlob })), 0, false);
+el('shuffleAlbumBtn').onclick = () => curAlb && curAlb.tracks.length && playList(curAlb.tracks.map((x) => ({ ...x, albumTitle: curAlb.title, artist: curAlb.artist, coverBlob: curAlb.coverBlob })), 0, true);
+el('albumCheckBtn').onclick = () => { if (curAlb?.tracks[0]) { const id = curAlb.tracks[0].id; if (favIds.has(id)) favIds.delete(id); else favIds.add(id); localStorage.setItem('favTrackIds', JSON.stringify([...favIds])); renderTracks(); } };
+el('albumMoreBtn').onclick = () => curAlb && openAmMenu({ type: 'album', album: curAlb });
 
-el('shuffleAlbumBtn').onclick = () =>
-  curAlb &&
-  curAlb.tracks.length &&
-  playList(
-    curAlb.tracks.map((x) => ({
-      ...x,
-      albumTitle: curAlb.title,
-      artist: curAlb.artist,
-      coverBlob: curAlb.coverBlob,
-    })),
-    0,
-    true
-  );
-
-el('albumCheckBtn').onclick = () => {
-  if (!curAlb) return;
-  const firstFav = curAlb.tracks[0];
-  if (firstFav) toggleFav(firstFav.id);
-};
-
-el('albumMoreBtn').onclick = async () => {
-  if (curAlb && confirm(`Удалить альбом «${curAlb.title}»?`)) {
-    await delAlbum(curAlb.id);
-    closeAlbumView();
-    await renderLib();
-  }
-};
-
-el('moreMenuBtn').onclick = (e) => {
-  e.stopPropagation();
-  el('topDropdown').classList.toggle('open');
-};
+el('moreMenuBtn').onclick = (e) => { e.stopPropagation(); el('topDropdown').classList.toggle('open'); };
 document.body.onclick = () => el('topDropdown').classList.remove('open');
 el('navPlaylists').onclick = () => openSection('playlists');
 el('navArtists').onclick = () => openSection('artists');
@@ -643,31 +544,13 @@ function openAddModal(mode) {
 el('openAddAlbumBtn').onclick = () => openAddModal('album');
 el('openAddSongBtn').onclick = () => openAddModal('song');
 el('closeModalBtn').onclick = () => el('addModal').classList.remove('open');
-el('coverInput').onchange = () => {
-  const f = el('coverInput').files[0];
-  el('coverLabel').textContent = f ? `✓ ${f.name}` : 'Выбрать картинку';
-};
-el('tracksInput').onchange = () => {
-  draftFiles = Array.from(el('tracksInput').files);
-  const c = draftFiles.length;
-  el('tracksLabel').textContent = c ? `✓ Выбрано файлов: ${c}` : 'Выбрать треки (MP3, M4A, WAV, FLAC)';
-  renderDraftTracks();
-};
+el('coverInput').onchange = () => { const f = el('coverInput').files[0]; el('coverLabel').textContent = f ? `✓ ${f.name}` : 'Выбрать картинку'; };
+el('tracksInput').onchange = () => { draftFiles = Array.from(el('tracksInput').files); el('tracksLabel').textContent = draftFiles.length ? `✓ Выбрано файлов: ${draftFiles.length}` : 'Выбрать треки (MP3, M4A, WAV, FLAC)'; renderDraftTracks(); };
 
 el('saveAlbumBtn').onclick = async () => {
   if (!draftFiles.length) return alert('Выбери хотя бы один аудиофайл!');
-  const btn = el('saveAlbumBtn');
-  btn.disabled = true;
-  btn.textContent = 'Сохранение...';
-
-  const tracks = await Promise.all(
-    draftFiles.map(async (f, i) => ({
-      id: `${Date.now()}_${i}`,
-      name: cleanTrackName(f.name),
-      audioBlob: await normalizeAudioFile(f),
-    }))
-  );
-
+  const btn = el('saveAlbumBtn'); btn.disabled = true; btn.textContent = 'Сохранение...';
+  const tracks = await Promise.all(draftFiles.map(async (f, i) => ({ id: `${Date.now()}_${i}`, name: cleanTrackName(f.name), audioBlob: await normalizeAudioFile(f) })));
   const isSingle = addMode === 'song';
   await saveAlbum({
     id: String(Date.now()),
@@ -675,22 +558,13 @@ el('saveAlbumBtn').onclick = async () => {
     artist: el('artistNameInput').value.trim() || 'Неизвестный исполнитель',
     releaseDate: isSingle ? '' : el('albumDateInput').value.trim(),
     coverBlob: el('coverInput').files[0] || null,
-    tracks,
-    isSingle,
-    createdAt: Date.now(),
+    tracks, isSingle, createdAt: Date.now(),
   });
-
-  draftFiles = [];
-  renderDraftTracks();
-  el('albumNameInput').value = '';
-  el('artistNameInput').value = '';
-  el('albumDateInput').value = '';
-  el('coverInput').value = '';
-  el('tracksInput').value = '';
+  draftFiles = []; renderDraftTracks();
+  ['albumNameInput', 'artistNameInput', 'albumDateInput', 'coverInput', 'tracksInput'].forEach((id) => (el(id).value = ''));
   el('coverLabel').textContent = 'Выбрать картинку';
   el('tracksLabel').textContent = 'Выбрать треки (MP3, M4A, WAV, FLAC)';
-  btn.disabled = false;
-  btn.textContent = 'Сохранить в медиатеку';
+  btn.disabled = false; btn.textContent = 'Сохранить в медиатеку';
   el('addModal').classList.remove('open');
   await renderLib();
 };
