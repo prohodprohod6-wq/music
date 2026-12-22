@@ -1,5 +1,5 @@
-const CACHE_NAME = 'apple-music-pwa-v25';
-const ASSETS = ['./', './index.html?v=25', './style.css?v=25', './app.js?v=25'];
+const CACHE_NAME = 'apple-music-pwa-v26';
+const ASSETS = ['./', './index.html?v=26', './style.css?v=26', './app.js?v=26'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
