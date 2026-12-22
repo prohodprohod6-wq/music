@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Музыка" />
   <meta name="theme-color" content="#000000" />
   <title>Музыка</title>
-  <link rel="stylesheet" href="./style.css?v=28" />
+  <link rel="stylesheet" href="./style.css?v=31" />
 </head>
 <body>
   <div class="header" id="mainHeader">
@@ -22,7 +22,7 @@
     </button>
     <div class="dropdown" id="topDropdown">
       <div class="drop-item" id="openAddAlbumBtn">
-        <span>Добавить альбом</span>
+        <span>Добавить альбом / сингл</span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="18" height="18" rx="3" />
           <path d="M12 8v8M8 12h8" />
@@ -36,6 +36,12 @@
           <circle cx="18" cy="16" r="3" />
         </svg>
       </div>
+      <div class="drop-item" id="createPlaylistTopBtn">
+        <span>Новый плейлист</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 6h11M3 12h11M3 18h7M19 14v6M16 17h6" />
+        </svg>
+      </div>
     </div>
   </div>
 
@@ -46,6 +52,7 @@
         <circle cx="15" cy="16" r="2.5" />
       </svg>
       <span>Плейлисты</span>
+      <span class="chev">›</span>
     </div>
     <div class="lib-row" id="navArtists">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -53,6 +60,7 @@
         <path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8" />
       </svg>
       <span>Артисты</span>
+      <span class="chev">›</span>
     </div>
     <div class="lib-row" id="navAlbums">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -60,6 +68,7 @@
         <path d="M7 3h10" />
       </svg>
       <span>Альбомы</span>
+      <span class="chev">›</span>
     </div>
     <div class="lib-row" id="navSongs">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -68,18 +77,23 @@
         <circle cx="16.5" cy="16" r="2.5" />
       </svg>
       <span>Песни</span>
+      <span class="chev">›</span>
     </div>
     <div class="lib-row" id="navFavs">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
         <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
       </svg>
       <span>Избранное</span>
+      <span class="chev">›</span>
     </div>
   </div>
 
   <div class="section-title">Недавно добавлено</div>
-  <div class="albums-grid" id="recentGrid"></div>
-  <div class="empty-txt" id="emptyState" style="display:none">Медиатека пуста. Нажми «⋯» сверху, чтобы добавить альбом или песню.</div>
+  <div class="recent-strip" id="recentGrid"></div>
+  <div class="empty-txt" id="emptyState" style="display:none">
+    <div>Медиатека пуста. Добавь первый альбом или сингл.</div>
+    <button class="empty-cta-btn" id="emptyAddBtn" type="button">+ Добавить альбом / сингл</button>
+  </div>
 
   <div class="sub-view" id="listView">
     <div class="nav-bar">
@@ -88,6 +102,7 @@
           <polyline points="15 18 9 12 15 6" />
         </svg>
       </button>
+      <button class="pill-action" id="listActionBtn" type="button" style="display:none"></button>
     </div>
     <div class="sub-header" id="listViewTitle">Раздел</div>
     <div id="listViewContent"></div>
@@ -128,9 +143,9 @@
             <span>Воспроизвести</span>
           </button>
 
-          <button class="circle-action-btn active" id="albumCheckBtn" aria-label="В медиатеке">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12" />
+          <button class="circle-action-btn" id="albumFavBtn" aria-label="Избранное альбома">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
             </svg>
           </button>
         </div>
@@ -155,21 +170,18 @@
           <span>Поделиться</span>
         </button>
       </div>
-      <button class="am-menu-row" id="amMenuPlaylistBtn" type="button">
-        <span>Добавить в плейлист</span>
-      </button>
-      <button class="am-menu-row" id="amMenuPlayNextBtn" type="button">
-        <span>Воспроизвести далее</span>
-      </button>
+      <button class="am-menu-row" id="amMenuPlaylistBtn" type="button">Добавить в плейлист</button>
+      <button class="am-menu-row" id="amMenuPlayNextBtn" type="button">Воспроизвести далее</button>
       <button class="am-menu-row" id="amMenuPlayLaterBtn" type="button">
         <div>
-          <div>Воспроизвести после</div>
+          <div>Добавить в конец очереди</div>
           <div class="am-menu-sub" id="amMenuAlbumSub"></div>
         </div>
       </button>
-      <button class="am-menu-row danger" id="amMenuDeleteBtn" type="button">
-        <span>Удалить из медиатеки</span>
-      </button>
+      <button class="am-menu-row" id="amMenuGoAlbumBtn" type="button">Перейти к альбому</button>
+      <button class="am-menu-row" id="amMenuEditAlbumBtn" type="button">Редактировать альбом</button>
+      <button class="am-menu-row" id="amMenuRemoveFromPlBtn" type="button" style="display:none">Убрать из плейлиста</button>
+      <button class="am-menu-row danger" id="amMenuDeleteBtn" type="button">Удалить из медиатеки</button>
     </div>
   </div>
 
@@ -185,6 +197,7 @@
         <polygon points="4 5 14 12 4 19 4 5" /><polygon points="13 5 23 12 13 19 13 5" />
       </svg>
     </button>
+    <div class="mini-progress"><div class="mini-progress-fill" id="miniProgressFill"></div></div>
   </div>
 
   <div class="full-player" id="fullPlayer">
@@ -225,6 +238,11 @@
           </svg>
         </button>
       </div>
+      <div class="volume-row">
+        <span class="vol-ico">🔈</span>
+        <input type="range" id="volumeBar" min="0" max="1" step="0.01" value="1" aria-label="Громкость" />
+        <span class="vol-ico">🔊</span>
+      </div>
       <div class="player-footer-bar">
         <button class="footer-icon-btn" id="openQueueBtn" aria-label="Очередь">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -250,10 +268,14 @@
         <button class="q-mode-btn" id="qInfinityBtn" type="button">∞</button>
       </div>
       <div class="queue-section-bar">
-        <span>Очередь</span>
+        <span>Далее</span>
         <button class="queue-clear-btn" id="clearQueueBtn" type="button">Очистить</button>
       </div>
-      <div class="queue-list" id="queueList"></div>
+      <div class="queue-list" id="queueNextList"></div>
+      <div class="queue-section-bar" style="margin-top:14px">
+        <span>Из очереди / Автоподбор</span>
+      </div>
+      <div class="queue-list" id="queueRestList"></div>
       <button class="queue-add-btn" id="addSongsToQueueBtn" type="button">+ Добавить песни в очередь</button>
     </div>
   </div>
@@ -276,14 +298,19 @@
         <label>Дата выхода / год</label>
         <input type="text" id="albumDateInput" placeholder="Например: 2018 или 11 ноября 2016" />
       </div>
+      <label class="check-row" id="singleToggleRow">
+        <input type="checkbox" id="isSingleCheck" />
+        <span>Отметить как сингл</span>
+      </label>
       <div class="field">
         <label>Обложка</label>
         <div class="file-btn">
           <span id="coverLabel">Выбрать картинку</span>
           <input type="file" id="coverInput" accept="image/*,.jpg,.jpeg,.png,.webp,.heic" />
         </div>
+        <img id="coverPreview" class="cover-preview" alt="" style="display:none" />
       </div>
-      <div class="field">
+      <div class="field" id="tracksField">
         <label id="tracksFieldLabel">Аудиофайлы (весь альбом)</label>
         <div class="file-btn">
           <span id="tracksLabel">Выбрать треки (MP3, M4A, WAV, FLAC)</span>
@@ -292,17 +319,19 @@
       </div>
       <div class="draft-tracks-wrap" id="draftTracksWrap" style="display:none">
         <div class="draft-tracks-header">
-          <span>Порядок треков</span>
-          <span class="draft-hint">Перетаскивай или жми ↑/↓</span>
+          <span>Порядок и названия треков</span>
+          <span class="draft-hint">↑/↓ или удалить</span>
         </div>
         <div class="draft-tracks-list" id="draftTracksList"></div>
       </div>
+      <div class="save-status" id="saveStatus" style="display:none"></div>
       <button class="save-btn" id="saveAlbumBtn">Сохранить в медиатеку</button>
     </div>
   </div>
 
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <input type="file" id="artistPhotoInput" accept="image/*,.jpg,.jpeg,.png,.webp,.heic" style="display:none" />
   <audio id="audio" preload="metadata"></audio>
-  <script src="./app.js?v=28"></script>
+  <script src="./app.js?v=31"></script>
 </body>
 </html>
