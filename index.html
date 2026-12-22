@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-title" content="Музыка" />
   <meta name="theme-color" content="#000000" />
   <title>Музыка</title>
-  <link rel="stylesheet" href="./style.css?v=26" />
+  <link rel="stylesheet" href="./style.css?v=28" />
 </head>
 <body>
-  <div class="header">
+  <div class="header" id="mainHeader">
     <h1>Медиатека</h1>
     <button class="more-btn" id="moreMenuBtn" aria-label="Меню">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -94,20 +94,18 @@
   </div>
 
   <div class="sub-view album-detail-view" id="albumView">
-    <div class="album-sticky-bar">
-      <button class="back-btn am-nav-btn" id="closeAlbumViewBtn" aria-label="Назад">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="15 18 9 12 15 6" />
-        </svg>
-      </button>
-      <button class="back-btn am-nav-btn" id="albumMoreBtn" aria-label="Действия с альбомом">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-          <circle cx="5" cy="12" r="2" />
-          <circle cx="12" cy="12" r="2" />
-          <circle cx="19" cy="12" r="2" />
-        </svg>
-      </button>
-    </div>
+    <button class="back-btn am-fixed-btn am-fixed-left" id="closeAlbumViewBtn" aria-label="Назад">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6" />
+      </svg>
+    </button>
+    <button class="back-btn am-fixed-btn am-fixed-right" id="albumMoreBtn" aria-label="Действия с альбомом">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="5" cy="12" r="2" />
+        <circle cx="12" cy="12" r="2" />
+        <circle cx="19" cy="12" r="2" />
+      </svg>
+    </button>
 
     <div class="album-content">
       <div class="album-hero">
@@ -304,7 +302,7 @@
   </div>
 
   <input type="file" id="artistPhotoInput" accept="image/*,.jpg,.jpeg,.png,.webp,.heic" style="display:none" />
-  <audio id="audio"></audio>
-  <script src="./app.js?v=26"></script>
+  <audio id="audio" preload="metadata"></audio>
+  <script src="./app.js?v=28"></script>
 </body>
 </html>
