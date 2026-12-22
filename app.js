@@ -5,7 +5,7 @@ if ('serviceWorker' in navigator) {
     refreshing = true;
     window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=26').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=28').catch(() => {});
 }
 
 const DEF_COV =
@@ -37,6 +37,7 @@ let dragIdx = null;
 let covUrl = null;
 let audUrl = null;
 let favIds = new Set(JSON.parse(localStorage.getItem('favTrackIds') || '[]'));
+let bgWatchTimer = null;
 
 const el = (id) => document.getElementById(id);
 const audio = el('audio');
@@ -66,6 +67,43 @@ async function blobToDataUrl(blob) {
     reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : DEF_COV);
     reader.onerror = () => resolve(DEF_COV);
     reader.readAsDataURL(blob);
+  });
+}
+
+function syncLockPositionState() {
+  if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
+  if (!isFinite(audio.duration) || audio.duration <= 0) return;
+  try {
+    navigator.mediaSession.setPositionState({
+      duration: audio.duration,
+      playbackRate: audio.playbackRate || 1,
+      position: Math.min(audio.currentTime || 0, audio.duration),
+    });
+  } catch {}
+}
+
+function bindMediaSessionActions() {
+  if (!('mediaSession' in navigator)) return;
+  const safeSet = (action, fn) => {
+    try { navigator.mediaSession.setActionHandler(action, fn); } catch {}
+  };
+  safeSet('play', () => audio.play().catch(() => {}));
+  safeSet('pause', () => audio.pause());
+  safeSet('previoustrack', prevT);
+  safeSet('nexttrack', nextT);
+  safeSet('seekto', (details) => {
+    if (typeof details.seekTime === 'number' && isFinite(audio.duration)) {
+      audio.currentTime = Math.max(0, Math.min(audio.duration, details.seekTime));
+      syncLockPositionState();
+    }
+  });
+  safeSet('togglefavorite', () => {
+    const cur = queue[qIdx];
+    if (!cur) return;
+    if (favIds.has(cur.id)) favIds.delete(cur.id); else favIds.add(cur.id);
+    localStorage.setItem('favTrackIds', JSON.stringify([...favIds]));
+    syncFavUI();
+    if (curAlb) renderTracks();
   });
 }
 
@@ -178,6 +216,12 @@ async function renderLib() {
     grid.appendChild(card);
   });
 }
+
+window.addEventListener('scroll', () => {
+  const h = el('mainHeader');
+  if (!h) return;
+  h.classList.toggle('scrolled-fade', window.scrollY > 28);
+}, { passive: true });
 
 async function openAlbum(id) {
   curAlb = albums.find((a) => a.id === id);
@@ -370,10 +414,8 @@ async function playAt(idx) {
       artwork: [{ src: artSrc, sizes: '512x512', type: 'image/jpeg' }],
     });
     navigator.mediaSession.playbackState = 'playing';
-    navigator.mediaSession.setActionHandler('play', () => audio.play());
-    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-    navigator.mediaSession.setActionHandler('previoustrack', prevT);
-    navigator.mediaSession.setActionHandler('nexttrack', nextT);
+    bindMediaSessionActions();
+    syncLockPositionState();
   }
 }
 
@@ -476,6 +518,7 @@ function openSection(section) {
       content.appendChild(wrap);
     }
   }
+  el('listView').scrollTop = 0;
   el('listView').classList.add('open');
 }
 
@@ -526,8 +569,23 @@ const nextT = () => {
 };
 const prevT = () => (audio.currentTime > 3 ? (audio.currentTime = 0) : qIdx > 0 && playAt(qIdx - 1));
 
-audio.onplay = () => updUI(true);
-audio.onpause = () => updUI(false);
+audio.onloadedmetadata = syncLockPositionState;
+audio.onplay = () => {
+  updUI(true);
+  syncLockPositionState();
+  clearInterval(bgWatchTimer);
+  bgWatchTimer = setInterval(() => {
+    if (audio.src && !audio.paused && isFinite(audio.duration) && audio.duration > 0) {
+      syncLockPositionState();
+      if (audio.duration - audio.currentTime <= 0.35) nextT();
+    }
+  }, 1500);
+};
+audio.onpause = () => {
+  updUI(false);
+  syncLockPositionState();
+  clearInterval(bgWatchTimer);
+};
 audio.onended = nextT;
 audio.ontimeupdate = () => {
   if (!audio.duration) return;
@@ -535,7 +593,21 @@ audio.ontimeupdate = () => {
   el('currentTime').textContent = fmt(audio.currentTime);
   el('remainingTime').textContent = '-' + fmt(audio.duration - audio.currentTime);
 };
-el('seekBar').oninput = (e) => { if (audio.duration) audio.currentTime = (e.target.value / 100) * audio.duration; };
+el('seekBar').oninput = (e) => {
+  if (audio.duration) {
+    audio.currentTime = (e.target.value / 100) * audio.duration;
+    syncLockPositionState();
+  }
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && audio.src) {
+    syncLockPositionState();
+    if (!audio.paused && isFinite(audio.duration) && audio.currentTime >= audio.duration - 0.35) {
+      nextT();
+    }
+  }
+});
 
 el('miniPlayBtn').onclick = (e) => { e.stopPropagation(); toggle(); };
 el('miniNextBtn').onclick = (e) => { e.stopPropagation(); nextT(); };
