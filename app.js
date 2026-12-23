@@ -1,5 +1,5 @@
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=32').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=33').catch(() => {});
 }
 
 const DEF_COV =
@@ -378,7 +378,7 @@ async function openAlbum(id, highlightTrackId = null) {
   const d = (curAlb.releaseDate || '').trim();
   const foot = el('albumFooterMeta');
   foot.innerHTML = '';
-  const b1 = document.createElement('div'); b1.className = 'album-footer-badge'; b1.textContent = 'Lossless · Локальная медиатека'; foot.appendChild(b1);
+  const b1 = document.createElement('div'); b1.className = 'album-footer-badge'; b1.textContent = 'Lossless · Медиатека'; foot.appendChild(b1);
   if (d) { const b2 = document.createElement('div'); b2.textContent = d; foot.appendChild(b2); }
   const b3 = document.createElement('div'); b3.textContent = `${curAlb.tracks.length} треков`; foot.appendChild(b3);
   const b4 = document.createElement('div'); b4.textContent = `℗ ${curAlb.artist}`; foot.appendChild(b4);
@@ -471,7 +471,7 @@ function openAmMenu(target, anchorEl = null) {
         if (!items.length) return;
         queue.push(...items);
         renderQueue();
-        showToast('Добавлено в конец очереди');
+        showToast('Добавлено в очередь');
         closeAmMenu();
       },
     });
@@ -854,7 +854,7 @@ audio.onseeked = syncLockPositionState;
 audio.onplay = () => { endedLock = false; updUI(true); syncLockPositionState(); };
 audio.onpause = () => { updUI(false); syncLockPositionState(); };
 audio.onended = () => { if (endedLock) return; endedLock = true; nextT({ manual: false }); };
-audio.onerror = () => { showToast('Битый или неподдерживаемый файл'); if (qIdx + 1 < queue.length) setTimeout(() => nextT({ manual: true }), 350); };
+audio.onerror = () => { showToast('Не удалось воспроизвести файл'); if (qIdx + 1 < queue.length) setTimeout(() => nextT({ manual: true }), 350); };
 
 audio.ontimeupdate = () => {
   if (!audio.duration || isSeeking) return;
@@ -961,40 +961,6 @@ el('navSongs').onclick = () => openSection('songs');
 el('navFavs').onclick = () => openSection('favs');
 el('createPlaylistTopBtn').onclick = () => { el('topDropdown').classList.remove('open'); createPlaylistPrompt(); };
 
-el('exportBackupBtn').onclick = () => {
-  el('topDropdown').classList.remove('open');
-  const payload = {
-    version: 32, exportedAt: new Date().toISOString(),
-    favTrackIds: [...favIds], playlists,
-    albums: albums.map((a) => ({ id: a.id, title: a.title, artist: a.artist, releaseDate: a.releaseDate || '', isSingle: !!a.isSingle, tracks: a.tracks.map((t) => ({ id: t.id, title: t.title, trackNo: t.trackNo, duration: t.duration })) })),
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a'); link.href = url; link.download = 'apple-music-backup.json'; link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast('Бэкап экспортирован');
-};
-
-el('importBackupBtn').onclick = () => { el('topDropdown').classList.remove('open'); el('backupFileInput').value = ''; el('backupFileInput').click(); };
-el('backupFileInput').onchange = async () => {
-  const f = el('backupFileInput').files[0]; if (!f) return;
-  const data = safeParseJSON(await f.text(), null);
-  if (!data || typeof data !== 'object') return showToast('Некорректный JSON');
-  if (Array.isArray(data.favTrackIds)) { favIds = new Set(data.favTrackIds.filter((x) => typeof x === 'string')); persistFavs(); }
-  if (Array.isArray(data.playlists)) { playlists = data.playlists.filter((p) => p && typeof p.name === 'string'); persistPlaylists(); }
-  showToast('Списки и избранное импортированы');
-};
-
-el('storageInfoBtn').onclick = async () => {
-  el('topDropdown').classList.remove('open');
-  if (navigator.storage?.estimate) {
-    const est = await navigator.storage.estimate();
-    const usedMb = ((est.usage || 0) / 1048576).toFixed(1);
-    const quotaMb = ((est.quota || 0) / 1048576).toFixed(0);
-    showToast(`Занято ~${usedMb} МБ из ${quotaMb} МБ`);
-  } else showToast('Квота недоступна в браузере');
-};
-
 function resetModalState() {
   editingAlbumObj = null; draftTracks = []; modalCoverBlob = null;
   if (modalPreviewUrl) { URL.revokeObjectURL(modalPreviewUrl); modalPreviewUrl = null; }
@@ -1053,7 +1019,7 @@ el('tracksInput').onchange = async () => {
 
 el('saveAlbumBtn').onclick = async () => {
   const btn = el('saveAlbumBtn'), status = el('saveStatus');
-  btn.disabled = true; status.style.display = 'block'; status.textContent = 'Сохранение в IndexedDB...';
+  btn.disabled = true; status.style.display = 'block'; status.textContent = 'Сохранение...';
   try {
     if (addMode === 'edit' && editingAlbumObj) {
       const updated = { ...editingAlbumObj, title: el('albumNameInput').value.trim() || 'Без названия', artist: el('artistNameInput').value.trim() || 'Неизвестный исполнитель', releaseDate: el('albumDateInput').value.trim(), isSingle: el('isSingleCheck').checked, coverBlob: modalCoverBlob };
@@ -1070,7 +1036,7 @@ el('saveAlbumBtn').onclick = async () => {
     await saveAlbum({ id: albumId, title, artist, releaseDate: addMode === 'song' ? '' : el('albumDateInput').value.trim(), coverBlob: modalCoverBlob, tracks, isSingle, createdAt: Date.now() });
     closeAddModal(); await renderLib(); showToast('Сохранено в медиатеку');
   } catch (err) {
-    status.textContent = err?.name === 'QuotaExceededError' ? 'Не хватает места в хранилище устройства' : 'Ошибка сохранения';
+    status.textContent = err?.name === 'QuotaExceededError' ? 'Не хватает места на устройстве' : 'Ошибка сохранения';
     showToast('Ошибка при сохранении');
   } finally { btn.disabled = false; }
 };
