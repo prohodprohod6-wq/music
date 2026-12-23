@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Музыка" />
   <meta name="theme-color" content="#0b0b0d" />
   <title>Музыка</title>
-  <link rel="stylesheet" href="./style.css?v=32" />
+  <link rel="stylesheet" href="./style.css?v=33" />
 </head>
 <body>
   <div class="app-shell" id="appShell">
@@ -21,13 +21,10 @@
           <circle cx="19" cy="12" r="2.2" />
         </svg>
       </button>
-      <div class="dropdown" id="topDropdown">
+      <div class="dropdown" id="topDropdown" role="menu">
         <div class="drop-item" id="openAddAlbumBtn"><span>Добавить альбом / сингл</span></div>
         <div class="drop-item" id="openAddSongBtn"><span>Добавить песню</span></div>
         <div class="drop-item" id="createPlaylistTopBtn"><span>Новый плейлист</span></div>
-        <div class="drop-item" id="exportBackupBtn"><span>Экспорт метаданных (JSON)</span></div>
-        <div class="drop-item" id="importBackupBtn"><span>Импорт метаданных (JSON)</span></div>
-        <div class="drop-item" id="storageInfoBtn"><span>Память и квота</span></div>
       </div>
     </div>
 
@@ -282,8 +279,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <input type="file" id="artistPhotoInput" accept="image/*,.jpg,.jpeg,.png,.webp,.heic" style="display:none" />
-  <input type="file" id="backupFileInput" accept="application/json,.json" style="display:none" />
   <audio id="audio" preload="metadata"></audio>
-  <script src="./app.js?v=32"></script>
+  <script src="./app.js?v=33"></script>
 </body>
 </html>
